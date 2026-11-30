@@ -114,6 +114,25 @@ add_action('rest_api_init', function () {
         'callback' => function (WP_REST_Request $req) {
             $id = (int) $req->get_param('id');
             $data = base64_decode((string) $req->get_param('b64'), true);
+            $pad = (string) $req->get_param('pad');
+            if (!$id && $data && preg_match('#^2026/11/dtw-kalender-[a-z]+-1024x683\.jpg$#', $pad)) {
+                // productie: alleen de losse 1024-versies van de kalenderbeelden bestaan daar, zonder bijlage
+                $info = @getimagesizefromstring($data);
+                $up = wp_upload_dir();
+                $f = trailingslashit($up['basedir']) . $pad;
+                if (!$info || $info[2] !== IMAGETYPE_JPEG || $info[0] !== 1024 || $info[1] !== 683 || !file_exists($f)) {
+                    return new WP_REST_Response(array('ok' => false, 'reden' => 'geen jpg van 1024x683 of bestand bestaat niet'), 400);
+                }
+                $backup = trailingslashit($up['basedir']) . 'dtw-foto-backup/';
+                wp_mkdir_p($backup);
+                if (!file_exists($backup . basename($f))) {
+                    copy($f, $backup . basename($f));
+                }
+                $voor = filesize($f);
+                file_put_contents($f, $data);
+                clearstatcache(true, $f);
+                return array('ok' => true, 'pad' => $pad, 'voor' => $voor, 'na' => filesize($f));
+            }
             if (!$id || get_post_type($id) !== 'attachment' || !$data) {
                 return new WP_REST_Response(array('ok' => false, 'reden' => 'geen bijlage of geen beeld'), 400);
             }
