@@ -299,8 +299,20 @@ function dtw_feed_regel($product, $variant = null) {
         $vervanger = '';
         if ($slug) {
             $sch = dtw_feed_landing_schema($slug);
-            $img = isset($sch['image']) ? (array) $sch['image'] : array();
-            $vervanger = $img ? (string) reset($img) : '';
+            $img = isset($sch['image']) ? array_values((array) $sch['image']) : array();
+            $vervanger = $img ? (string) $img[0] : '';
+            // kies de landingfoto in de kleur van deze uitvoering (alu / smaragd = groen / schwarz = zwart)
+            $kleur = $variant ? strtolower((string) $variant->get_attribute('pa_kleur')) : '';
+            $sleutel = strpos($kleur, 'groen') !== false ? array('smaragd', 'gruen', 'groen')
+                : (strpos($kleur, 'zwart') !== false ? array('schwarz', 'zwart') : (strpos($kleur, 'alu') !== false ? array('_alu', 'alu') : array()));
+            foreach ($sleutel as $k) {
+                foreach ($img as $u) {
+                    if (stripos(basename((string) $u), $k) !== false) {
+                        $vervanger = (string) $u;
+                        break 2;
+                    }
+                }
+            }
         }
         if ($vervanger === '') {
             foreach ((array) $product->get_gallery_image_ids() as $gid) {
