@@ -3,7 +3,7 @@
  * Plugin Name: DTW Foto-profiel (mu)
  * Description: Beheerdersroute om de foto's met een groot drukprofiel (1,8 MB per bestand) opnieuw op te slaan: kleuren omzetten naar sRGB en daarna zonder profiel en metadata bewaren, onder dezelfde bestandsnaam. Een kopie van elk bestand gaat eerst naar uploads/dtw-foto-backup/. Op productie pas actief als het bestand dtw-foto-profiel.flag in mu-plugins staat.
  * Author: Daan (web-dev-agent)
- * Version: 0.1.0
+ * Version: 0.2.0
  *
  * Technische controle 22-11 (punt 2) en lijst marketing-manager 30-11 18:51 (punt 2).
  * GET  /wp-json/dtw/v1/foto-profiel?id=<bijlage>          : droog, toont bestanden en profielgrootte
@@ -96,6 +96,50 @@ add_action('rest_api_init', function () {
                 $res[] = $rij;
             }
             return array('ok' => true, 'id' => $id, 'doe' => $doe, 'bestanden' => $res);
+        },
+    ));
+});
+
+/**
+ * POST /wp-json/dtw/v1/media-vervang {"id":<bijlage>,"b64":"<jpg>"} : vervangt het bestand van een bijlage onder dezelfde naam
+ * (eerst een kopie naar uploads/dtw-foto-backup/) en maakt de kleinere formaten opnieuw. Voor de kalenderbeelden met het nieuwe logo (30-11).
+ */
+add_action('rest_api_init', function () {
+    if (!dtw_fp_aan()) {
+        return;
+    }
+    register_rest_route('dtw/v1', '/media-vervang', array(
+        'methods' => 'POST',
+        'permission_callback' => function () { return current_user_can('manage_options'); },
+        'callback' => function (WP_REST_Request $req) {
+            $id = (int) $req->get_param('id');
+            $data = base64_decode((string) $req->get_param('b64'), true);
+            if (!$id || get_post_type($id) !== 'attachment' || !$data) {
+                return new WP_REST_Response(array('ok' => false, 'reden' => 'geen bijlage of geen beeld'), 400);
+            }
+            $info = @getimagesizefromstring($data);
+            if (!$info || $info[2] !== IMAGETYPE_JPEG) {
+                return new WP_REST_Response(array('ok' => false, 'reden' => 'geen jpg'), 400);
+            }
+            $f = get_attached_file($id);
+            if (!$f || !file_exists($f) || !preg_match('/\.jpe?g$/i', $f)) {
+                return new WP_REST_Response(array('ok' => false, 'reden' => 'bestand niet gevonden of geen jpg'), 400);
+            }
+            $up = wp_upload_dir();
+            $backup = trailingslashit($up['basedir']) . 'dtw-foto-backup/';
+            wp_mkdir_p($backup);
+            $kopie = $backup . $id . '-' . basename($f);
+            if (!file_exists($kopie)) {
+                copy($f, $kopie);
+            }
+            $voor = filesize($f);
+            file_put_contents($f, $data);
+            require_once ABSPATH . 'wp-admin/includes/image.php';
+            $meta = wp_generate_attachment_metadata($id, $f);
+            wp_update_attachment_metadata($id, $meta);
+            clearstatcache(true, $f);
+            return array('ok' => true, 'id' => $id, 'bestand' => basename($f), 'voor' => $voor, 'na' => filesize($f),
+                         'maat' => array($info[0], $info[1]), 'formaten' => array_keys((array) ($meta['sizes'] ?? array())));
         },
     ));
 });
