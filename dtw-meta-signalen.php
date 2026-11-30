@@ -3,7 +3,7 @@
  * Plugin Name: DTW Meta-signalen (mu)
  * Description: Twee metingen voor Meta, via de browser (pixel) en via de server (Conversions API) met hetzelfde event-id, zodat Meta ze niet dubbel telt. (1) Contact bij een klik op een WhatsApp-knop: de offerteknop op de landings en de zwevende knop. (2) EchtBezoek op productpagina's en landings, na 60 seconden zichtbaar op de pagina en minstens 50% gescrold, één keer per paginabezoek. Het bestaande event "Click to Chat by HoliThemes" blijft ongemoeid. Op productie pas actief als het bestand dtw-meta-signalen.flag in mu-plugins staat.
  * Author: Daan (web-dev-agent)
- * Version: 0.1.1
+ * Version: 0.1.2
  *
  * Besluit eigenaar 28-11-2026 00:12 ("Ja nu bouwen"), opdracht marketing-manager 27-11 23:56.
  * Instellingen staan bovenaan (DTW_MS_*). Uitzetten: het bestand dtw-meta-signalen.flag verwijderen (productie), of dit bestand verwijderen of hernoemen.
@@ -193,6 +193,23 @@ add_action('rest_api_init', function () {
                 'test_code' => (string) get_option('dtw_meta_test_code', ''),
                 'log'       => get_option('dtw_meta_log', array()),
             );
+        },
+    ));
+    /* Testcode zetten of wissen (alleen beheerders): POST {"code":"TEST12345"} of {"code":""}. */
+    register_rest_route('dtw/v1', '/meta-test', array(
+        'methods'             => 'POST',
+        'permission_callback' => function () { return current_user_can('manage_options'); },
+        'callback'            => function (WP_REST_Request $req) {
+            $code = trim((string) $req->get_param('code'));
+            if ($code !== '' && !preg_match('/^TEST[0-9]{2,10}$/', $code)) {
+                return new WP_REST_Response(array('ok' => false, 'reden' => 'ongeldige code'), 400);
+            }
+            if ($code === '') {
+                delete_option('dtw_meta_test_code');
+            } else {
+                update_option('dtw_meta_test_code', $code, false);
+            }
+            return array('ok' => true, 'test_code' => (string) get_option('dtw_meta_test_code', ''));
         },
     ));
 });
