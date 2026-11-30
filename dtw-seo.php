@@ -3,7 +3,7 @@
  * Plugin Name: DTW Titel en omschrijving (mu)
  * Description: Geeft pagina's een eigen titel en omschrijving voor zoekmachines via de velden dtw_seo_title en dtw_seo_desc (gevuld door WebDev/landings/publish.py en WebDev/home/build_categorie.py). Op een productcategorie en de winkelpagina gelden de velden van de pagina "cat-inhoud-<slug>". Is een veld leeg, dan blijft de instelling van Yoast gelden. Haalt daarnaast de oude productpagina's die naar een landing doorverwijzen uit de sitemap.
  * Author: Daan (web-dev-agent)
- * Version: 0.1.5
+ * Version: 0.1.6
  *
  * Uitzetten: dit bestand verwijderen of hernoemen. De velden blijven staan maar doen dan niets.
  */
@@ -189,6 +189,39 @@ add_action('flatsome_after_header', function () {
     }
     echo '<div class="container" style="padding-top:30px;"><h1 style="text-align:center; font-size:clamp(34px, 5vw, 46px); line-height:1.15; margin-bottom:0.3em;">' . esc_html($kop) . '</h1></div>';
 }, 30);
+
+/**
+ * Zes pagina's die niet in Google horen (technische controle 22-11, punt 3; lijst marketing-manager 30-11, punt 2):
+ * winkelwagen, mijn account, verlanglijst, de oude pagina Sitemap, "Let's Keep In Touch" en de testpagina Elementor #9606.
+ * Niet indexeren en niet in de sitemap. Op productie pas met het bestand dtw-seo-zes.flag in mu-plugins.
+ */
+const DTW_SEO_ZES = array('winkelwagen', 'mijn-account', 'verlanglijst', 'sitemap', 'lets-keep-in-touch', 'elementor-9606');
+
+function dtw_seo_zes_aan() {
+    $host = (string) wp_parse_url(home_url(), PHP_URL_HOST);
+    return strpos($host, 'staging.') === 0 || file_exists(WPMU_PLUGIN_DIR . '/dtw-seo-zes.flag');
+}
+
+add_filter('wpseo_robots', function ($robots) {
+    if (dtw_seo_zes_aan() && is_page(DTW_SEO_ZES)) {
+        return 'noindex, follow';
+    }
+    return $robots;
+}, 100);
+
+add_filter('wpseo_exclude_from_sitemap_by_post_ids', function ($ids) {
+    $ids = is_array($ids) ? $ids : array();
+    if (!dtw_seo_zes_aan()) {
+        return $ids;
+    }
+    foreach (DTW_SEO_ZES as $slug) {
+        $p = get_page_by_path($slug, OBJECT, 'page');
+        if ($p) {
+            $ids[] = (int) $p->ID;
+        }
+    }
+    return array_values(array_unique(array_map('intval', $ids)));
+}, 20);
 
 /** Oude productpagina's die naar een landing doorverwijzen horen niet in de sitemap. */
 add_filter('wpseo_exclude_from_sitemap_by_post_ids', function ($ids) {
