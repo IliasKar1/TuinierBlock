@@ -94,7 +94,8 @@ add_action('wp_footer', function () {
     if (!$post || strpos((string) $post->post_content, 'twb-acc-cb') === false) {
         return;
     }
-    $kaart = isset(DTW_IB_IDA[$post->post_name]) ? dtw_ib_ida_kaart(DTW_IB_IDA[$post->post_name]) : array();
+    $ida = DTW_IB_IDA;
+    $kaart = array_key_exists($post->post_name, $ida) ? dtw_ib_ida_kaart($ida[$post->post_name]) : array();
     ?>
 <script id="dtw-bijverkoop">
 (function () {
