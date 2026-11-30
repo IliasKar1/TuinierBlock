@@ -3,7 +3,7 @@
  * Plugin Name: DTW Meta-signalen (mu)
  * Description: Twee metingen voor Meta, via de browser (pixel) en via de server (Conversions API) met hetzelfde event-id, zodat Meta ze niet dubbel telt. (1) Contact bij een klik op een WhatsApp-knop: de offerteknop op de landings en de zwevende knop. (2) EchtBezoek op productpagina's en landings, na 60 seconden zichtbaar op de pagina en minstens 50% gescrold, één keer per paginabezoek. Het bestaande event "Click to Chat by HoliThemes" blijft ongemoeid. Op productie pas actief als het bestand dtw-meta-signalen.flag in mu-plugins staat.
  * Author: Daan (web-dev-agent)
- * Version: 0.1.3
+ * Version: 0.1.4
  *
  * Besluit eigenaar 28-11-2026 00:12 ("Ja nu bouwen"), opdracht marketing-manager 27-11 23:56.
  * Instellingen staan bovenaan (DTW_MS_*). Uitzetten: het bestand dtw-meta-signalen.flag verwijderen (productie), of dit bestand verwijderen of hernoemen.
@@ -82,6 +82,7 @@ add_action('wp_footer', function () {
         'sec'     => DTW_MS_SECONDEN,
         'scroll'  => DTW_MS_SCROLL,
         'product' => ($soort === 'product') ? (string) get_the_ID() : '',
+        'ptype'   => ($soort === 'product' && function_exists('wc_get_product') && ($p = wc_get_product(get_the_ID())) && $p->is_type('variable')) ? 'product_group' : 'product',
         'test'    => strpos((string) wp_parse_url(home_url(), PHP_URL_HOST), 'staging.') === 0 && get_option('dtw_meta_test_code', '') !== '',
     );
     ?>
@@ -112,17 +113,25 @@ add_action('wp_footer', function () {
     if (typeof window.fbq === 'function' || /(?:^|;\s*)_fbp=/.test(document.cookie)) return true;
     return !!C.test;
   }
-  function productId() {
-    if (C.product) return C.product;
+  /* Catalogus: een variant heet "product", het hoofdproduct van een variabel product "product_group".
+     Gekozen variant bekend (landingknop of productformulier)? Dan die, anders het hoofdproduct. */
+  function productInfo() {
+    if (C.product) {
+      var v = document.querySelector('form.variations_form input[name="variation_id"]');
+      if (v && /^\d+$/.test(v.value) && v.value !== '0') return { id: v.value, type: 'product' };
+      return { id: C.product, type: C.ptype || 'product' };
+    }
     var el = document.querySelector('#twb-cta[data-c], [data-c*="a2c="], [data-c*="add-to-cart="], a[href*="add-to-cart="]');
     var s = el ? (el.getAttribute('data-c') || el.getAttribute('href') || '') : '';
+    var vm = s.match(/variation_id=(\d+)/);
+    if (vm && vm[1] !== '0') return { id: vm[1], type: 'product' };
     var m = s.match(/(?:add-to-cart|a2c)=(\d+)/);
-    return m ? m[1] : '';
+    return m ? { id: m[1], type: 'product_group' } : null;
   }
   function meld(naam, data, standaard) {
     if (!mag()) return;
-    var pid = productId();
-    if (pid) { data.content_ids = [pid]; data.content_type = 'product'; }
+    var p = productInfo();
+    if (p) { data.content_ids = [p.id]; data.content_type = p.type; }
     data.content_name = document.title;
     var eid = id();
     viaPixel(naam, data, eid, standaard);
