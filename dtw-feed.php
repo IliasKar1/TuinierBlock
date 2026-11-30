@@ -3,7 +3,7 @@
  * Plugin Name: DTW Productfeed (mu)
  * Description: Eigen productfeed voor Google (/dtw-productfeed.xml) en het direct tonen van één uitvoering als die in de link staat (?variant=<nummer>): prijs, bestelknoppen en gestructureerde gegevens van die ene uitvoering. Zonder dat stuk in de link verandert er niets aan een pagina. Op productie pas actief als het bestand dtw-feed.flag in mu-plugins staat.
  * Author: Daan (web-dev-agent)
- * Version: 0.1.1
+ * Version: 0.1.2
  *
  * Uitzetten: het bestand dtw-feed.flag verwijderen (productie), of dit bestand verwijderen of hernoemen.
  * Er wordt niets in de database gewijzigd; de feed staat als bestand in uploads/dtw-feed/.
@@ -293,10 +293,31 @@ function dtw_feed_regel($product, $variant = null) {
         $beeld_id = (int) $product->get_image_id();
     }
     $beeld = $beeld_id ? (string) wp_get_attachment_url($beeld_id) : '';
+    // 0.1.2 (30-11, punt 12 marketing-manager; eis Google vanaf 31-1-2027): geen foto's kleiner dan 500 x 500 in de feed.
+    // Te kleine hoofdfoto: eerst de grote foto van de landing van dit model, anders de eerste galerijfoto die groot genoeg is.
+    if ($beeld_id && !dtw_feed_groot_genoeg($beeld_id)) {
+        $vervanger = '';
+        if ($slug) {
+            $sch = dtw_feed_landing_schema($slug);
+            $img = isset($sch['image']) ? (array) $sch['image'] : array();
+            $vervanger = $img ? (string) reset($img) : '';
+        }
+        if ($vervanger === '') {
+            foreach ((array) $product->get_gallery_image_ids() as $gid) {
+                if (dtw_feed_groot_genoeg((int) $gid)) {
+                    $vervanger = (string) wp_get_attachment_url($gid);
+                    break;
+                }
+            }
+        }
+        if ($vervanger !== '') {
+            $beeld = $vervanger;
+        }
+    }
     $meer  = array();
     foreach (array_slice((array) $product->get_gallery_image_ids(), 0, 8) as $gid) {
         $u = wp_get_attachment_url($gid);
-        if ($u && $u !== $beeld) {
+        if ($u && $u !== $beeld && dtw_feed_groot_genoeg((int) $gid)) {
             $meer[] = $u;
         }
     }
@@ -696,3 +717,12 @@ add_filter('woocommerce_structured_data_product', function ($markup, $product) {
     $markup['offers'] = array($oud);
     return $markup;
 }, 99, 2);
+
+/** Is een foto minstens 500 x 500? Zonder bekende maten: ja (dan niet weglaten). */
+function dtw_feed_groot_genoeg($id) {
+    $m = wp_get_attachment_metadata($id);
+    if (!is_array($m) || empty($m['width']) || empty($m['height'])) {
+        return true;
+    }
+    return (int) $m['width'] >= 500 && (int) $m['height'] >= 500;
+}
