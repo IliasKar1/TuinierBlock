@@ -3,7 +3,7 @@
  * Plugin Name: DTW Meta-signalen (mu)
  * Description: Twee metingen voor Meta, via de browser (pixel) en via de server (Conversions API) met hetzelfde event-id, zodat Meta ze niet dubbel telt. (1) Contact bij een klik op een WhatsApp-knop: de offerteknop op de landings en de zwevende knop. (2) EchtBezoek op productpagina's en landings, na 60 seconden zichtbaar op de pagina en minstens 50% gescrold, één keer per paginabezoek. Het bestaande event "Click to Chat by HoliThemes" blijft ongemoeid. Op productie pas actief als het bestand dtw-meta-signalen.flag in mu-plugins staat.
  * Author: Daan (web-dev-agent)
- * Version: 0.1.2
+ * Version: 0.1.3
  *
  * Besluit eigenaar 28-11-2026 00:12 ("Ja nu bouwen"), opdracht marketing-manager 27-11 23:56.
  * Instellingen staan bovenaan (DTW_MS_*). Uitzetten: het bestand dtw-meta-signalen.flag verwijderen (productie), of dit bestand verwijderen of hernoemen.
@@ -114,9 +114,9 @@ add_action('wp_footer', function () {
   }
   function productId() {
     if (C.product) return C.product;
-    var el = document.querySelector('#twb-cta[data-c], [data-c*="add-to-cart="], a[href*="add-to-cart="]');
+    var el = document.querySelector('#twb-cta[data-c], [data-c*="a2c="], [data-c*="add-to-cart="], a[href*="add-to-cart="]');
     var s = el ? (el.getAttribute('data-c') || el.getAttribute('href') || '') : '';
-    var m = s.match(/add-to-cart=(\d+)/);
+    var m = s.match(/(?:add-to-cart|a2c)=(\d+)/);
     return m ? m[1] : '';
   }
   function meld(naam, data, standaard) {
