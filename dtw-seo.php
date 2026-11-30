@@ -223,6 +223,20 @@ add_filter('wpseo_exclude_from_sitemap_by_post_ids', function ($ids) {
     return array_values(array_unique(array_map('intval', $ids)));
 }, 20);
 
+/**
+ * Blog over bestrijdingsmiddelen offline (besluit marketing-manager 22-11 19:25, keuze A): het bericht staat op concept;
+ * het oude adres verwijst blijvend door naar de pagina Blogs. Op productie pas met dtw-seo-zes.flag.
+ */
+add_action('template_redirect', function () {
+    if (!dtw_seo_zes_aan() || !is_404()) {
+        return;
+    }
+    $pad = trim((string) wp_parse_url($_SERVER['REQUEST_URI'] ?? '', PHP_URL_PATH), '/');
+    if ($pad === 'houd-je-fruit-en-groente-gezond-en-veilig') {
+        wp_safe_redirect(home_url('/blogs/'), 301);
+        exit;
+    }
+}, 5);
 /** Oude productpagina's die naar een landing doorverwijzen horen niet in de sitemap. */
 add_filter('wpseo_exclude_from_sitemap_by_post_ids', function ($ids) {
     $ids = is_array($ids) ? $ids : array();
