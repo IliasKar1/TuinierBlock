@@ -54,6 +54,35 @@ add_action('rest_api_init', function () {
         'callback' => function (WP_REST_Request $req) {
             $id = (int) $req->get_param('id');
             $doe = $req->get_method() === 'POST' && (bool) $req->get_param('doe');
+            $pad = (string) $req->get_param('pad');
+            // productie: de zware versies in 2026/07 staan daar zonder bijlage; alleen deze twee foto's mogen op pad
+            if (!$id && preg_match('#^2026/07/GWH_(Diana_6700_ESG_alu_266588_01|Hera_9000_Kombi_schwarz_261815_1)(-\d+x\d+|-scaled)?\.jpg$#', $pad)) {
+                $up = wp_upload_dir();
+                $f = trailingslashit($up['basedir']) . $pad;
+                if (!file_exists($f) || !class_exists('Imagick')) {
+                    return new WP_REST_Response(array('ok' => false, 'reden' => 'bestand of Imagick ontbreekt'), 404);
+                }
+                $voor = filesize($f);
+                $rij = array('bestand' => $pad, 'voor' => $voor);
+                $im = new Imagick($f);
+                $rij['icc'] = in_array('icc', $im->getImageProfiles('icc', false), true) ? strlen($im->getImageProfile('icc')) : 0;
+                if ($doe && $rij['icc'] > 0) {
+                    $backup = trailingslashit($up['basedir']) . 'dtw-foto-backup/';
+                    wp_mkdir_p($backup);
+                    if (!file_exists($backup . basename($f))) {
+                        copy($f, $backup . basename($f));
+                    }
+                    $im->profileImage('icc', dtw_fp_srgb());
+                    $im->stripImage();
+                    $q = (int) $im->getImageCompressionQuality();
+                    $im->setImageCompressionQuality($q > 0 ? min($q, 90) : 85);
+                    $im->writeImage($f);
+                    clearstatcache(true, $f);
+                    $rij['na'] = filesize($f);
+                }
+                $im->clear();
+                return array('ok' => true, 'doe' => $doe, 'bestanden' => array($rij));
+            }
             if (!$id || get_post_type($id) !== 'attachment') {
                 return new WP_REST_Response(array('ok' => false, 'reden' => 'geen bijlage'), 400);
             }
