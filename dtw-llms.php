@@ -25,7 +25,10 @@ function dtw_llms_tekst() {
     $r[] = 'Alle kassen zijn van één merk, Vitavia. Maten, m², beglazing en of het funderingsframe in de doos zit, komen uit de artikelgegevens van de fabrikant. Prijzen staan op de pagina van elk model.';
     $r[] = '';
     $r[] = '## Over ons';
-    $r[] = '- [deTuinierwinkel in het kort](' . $u('/de-tuinierwinkel-in-het-kort/') . '): de feiten op één pagina (betalen, bezorgen, levertijd, montage, garantie, retour, contact)';
+    $feiten = get_page_by_path('de-tuinierwinkel-in-het-kort');
+    if ($feiten && $feiten->post_status === 'publish') {
+        $r[] = '- [deTuinierwinkel in het kort](' . $u('/de-tuinierwinkel-in-het-kort/') . '): de feiten op één pagina (betalen, bezorgen, levertijd, montage, garantie, retour, contact)';
+    }
     $r[] = '- [Over ons](' . $u('/over-ons/') . '): wie we zijn en hoe we werken';
     $r[] = '- [Bezorgen en retourneren](' . $u('/bezorgen-en-retourneringen/') . ')';
     $r[] = '- [Veelgestelde vragen](' . $u('/faq/') . ')';
