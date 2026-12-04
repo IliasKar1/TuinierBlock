@@ -240,15 +240,16 @@ add_action('template_redirect', function () {
 /**
  * Auteur van blogs en gidsen is De Tuinierwinkel zelf (Sanne, D1: "Auteur: De Tuinierwinkel"), niet de oude bureaus
  * (MagneetMarketing, crossmediahouse) of het publicatieaccount. In de artikelopmaak wordt de organisatie de auteur;
- * het losse Person-blok vervalt. Op productie pas met het bestand dtw-seo-auteur.flag in mu-plugins.
+ * het losse Person-blok vervalt. Op productie pas met het bestand dtw-seo-gidsen.flag in mu-plugins
+ * (samen met de doorverwijzingen hieronder).
  */
-function dtw_seo_auteur_aan() {
+function dtw_seo_gidsen_aan() {
     $host = (string) wp_parse_url(home_url(), PHP_URL_HOST);
-    return strpos($host, 'staging.') === 0 || file_exists(WPMU_PLUGIN_DIR . '/dtw-seo-auteur.flag');
+    return strpos($host, 'staging.') === 0 || file_exists(WPMU_PLUGIN_DIR . '/dtw-seo-gidsen.flag');
 }
 
 add_filter('wpseo_schema_article', function ($data) {
-    if (!is_array($data) || !dtw_seo_auteur_aan() || !is_singular('post')) {
+    if (!is_array($data) || !dtw_seo_gidsen_aan() || !is_singular('post')) {
         return $data;
     }
     $data['author'] = array('@type' => 'Organization', '@id' => home_url('/#organization'), 'name' => 'De Tuinierwinkel', 'url' => home_url('/'));
@@ -256,15 +257,15 @@ add_filter('wpseo_schema_article', function ($data) {
 }, 20);
 
 add_filter('wpseo_schema_needs_author', function ($nodig) {
-    return (dtw_seo_auteur_aan() && is_singular('post')) ? false : $nodig;
+    return (dtw_seo_gidsen_aan() && is_singular('post')) ? false : $nodig;
 }, 20);
 
 add_filter('wpseo_meta_author', function ($naam) {
-    return (dtw_seo_auteur_aan() && is_singular('post')) ? 'De Tuinierwinkel' : $naam;
+    return (dtw_seo_gidsen_aan() && is_singular('post')) ? 'De Tuinierwinkel' : $naam;
 }, 20);
 
 add_filter('wpseo_enhanced_slack_data', function ($data) {
-    if (is_array($data) && dtw_seo_auteur_aan() && is_singular('post')) {
+    if (is_array($data) && dtw_seo_gidsen_aan() && is_singular('post')) {
         foreach ($data as $label => $waarde) {
             if (stripos($label, 'geschreven') !== false || stripos($label, 'written') !== false) {
                 $data[$label] = 'De Tuinierwinkel';
@@ -273,6 +274,27 @@ add_filter('wpseo_enhanced_slack_data', function ($data) {
     }
     return $data;
 }, 20);
+
+/**
+ * Opruimen tegen kannibalisatie (C4 punt 3, akkoord marketing-manager 2-12 13:30): oude blogs gaan op concept
+ * en hun adres verwijst blijvend door. Alleen bij een 404, dus pas als het bericht niet meer gepubliceerd is.
+ */
+const DTW_SEO_DOORVERWIJZEN = array(
+    'de-voordelen-van-een-stalen-frame-fundering-voor-je-kweekkas' => '/tuinkas-fundering-en-plek/',
+    'top-7-fouten-tuinkas-kopen'                                   => '/tuinkas-kopen-hier-moet-je-op-letten-gids-2025/',
+    'tips-voor-het-kopen-van-een-kweekkas'                         => '/tuinkas-kopen-hier-moet-je-op-letten-gids-2025/',
+);
+
+add_action('template_redirect', function () {
+    if (!dtw_seo_gidsen_aan() || !is_404()) {
+        return;
+    }
+    $pad = trim((string) wp_parse_url($_SERVER['REQUEST_URI'] ?? '', PHP_URL_PATH), '/');
+    if (isset(DTW_SEO_DOORVERWIJZEN[$pad])) {
+        wp_safe_redirect(home_url(DTW_SEO_DOORVERWIJZEN[$pad]), 301);
+        exit;
+    }
+}, 5);
 
 /** Oude productpagina's die naar een landing doorverwijzen horen niet in de sitemap. */
 add_filter('wpseo_exclude_from_sitemap_by_post_ids', function ($ids) {
