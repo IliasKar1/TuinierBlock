@@ -3,7 +3,7 @@
  * Plugin Name: DTW Titel en omschrijving (mu)
  * Description: Geeft pagina's een eigen titel en omschrijving voor zoekmachines via de velden dtw_seo_title en dtw_seo_desc (gevuld door WebDev/landings/publish.py en WebDev/home/build_categorie.py). Op een productcategorie en de winkelpagina gelden de velden van de pagina "cat-inhoud-<slug>". Is een veld leeg, dan blijft de instelling van Yoast gelden. Haalt daarnaast de oude productpagina's die naar een landing doorverwijzen uit de sitemap.
  * Author: Daan (web-dev-agent)
- * Version: 0.1.6
+ * Version: 0.1.7
  *
  * Uitzetten: dit bestand verwijderen of hernoemen. De velden blijven staan maar doen dan niets.
  */
@@ -237,6 +237,43 @@ add_action('template_redirect', function () {
         exit;
     }
 }, 5);
+/**
+ * Auteur van blogs en gidsen is De Tuinierwinkel zelf (Sanne, D1: "Auteur: De Tuinierwinkel"), niet de oude bureaus
+ * (MagneetMarketing, crossmediahouse) of het publicatieaccount. In de artikelopmaak wordt de organisatie de auteur;
+ * het losse Person-blok vervalt. Op productie pas met het bestand dtw-seo-auteur.flag in mu-plugins.
+ */
+function dtw_seo_auteur_aan() {
+    $host = (string) wp_parse_url(home_url(), PHP_URL_HOST);
+    return strpos($host, 'staging.') === 0 || file_exists(WPMU_PLUGIN_DIR . '/dtw-seo-auteur.flag');
+}
+
+add_filter('wpseo_schema_article', function ($data) {
+    if (!is_array($data) || !dtw_seo_auteur_aan() || !is_singular('post')) {
+        return $data;
+    }
+    $data['author'] = array('@type' => 'Organization', '@id' => home_url('/#organization'), 'name' => 'De Tuinierwinkel', 'url' => home_url('/'));
+    return $data;
+}, 20);
+
+add_filter('wpseo_schema_needs_author', function ($nodig) {
+    return (dtw_seo_auteur_aan() && is_singular('post')) ? false : $nodig;
+}, 20);
+
+add_filter('wpseo_meta_author', function ($naam) {
+    return (dtw_seo_auteur_aan() && is_singular('post')) ? 'De Tuinierwinkel' : $naam;
+}, 20);
+
+add_filter('wpseo_enhanced_slack_data', function ($data) {
+    if (is_array($data) && dtw_seo_auteur_aan() && is_singular('post')) {
+        foreach ($data as $label => $waarde) {
+            if (stripos($label, 'geschreven') !== false || stripos($label, 'written') !== false) {
+                $data[$label] = 'De Tuinierwinkel';
+            }
+        }
+    }
+    return $data;
+}, 20);
+
 /** Oude productpagina's die naar een landing doorverwijzen horen niet in de sitemap. */
 add_filter('wpseo_exclude_from_sitemap_by_post_ids', function ($ids) {
     $ids = is_array($ids) ? $ids : array();
