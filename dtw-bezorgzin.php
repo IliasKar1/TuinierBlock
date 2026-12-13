@@ -1,9 +1,9 @@
 <?php
 /**
  * Plugin Name: DTW Bezorgzin bovenbalk (mu)
- * Description: Vervangt "Eigen bezorgingsdienst" in de bovenbalk van het thema (Flatsome, topbar links) door "Gratis bezorgd in NL en BE". Bezorging door ons geldt alleen als de kas op voorraad is (eigenaar 2-12-2026), dus de oude zin klopt niet altijd. Op productie pas met het bestand dtw-bezorgzin.flag in mu-plugins.
+ * Description: Vervangt "Eigen bezorgingsdienst" in de bovenbalk van het thema (Flatsome, topbar links) door "Gratis bezorgd vanaf € 100, ook in België" (gratis geldt vanaf € 100, NL en BE gelijk; MM 6-12). Bezorging door ons geldt alleen als de kas op voorraad is (eigenaar 2-12-2026), dus de oude zin klopt niet altijd. Op productie pas met het bestand dtw-bezorgzin.flag in mu-plugins.
  * Author: Daan (web-dev-agent)
- * Version: 0.1.0
+ * Version: 0.1.1
  *
  * Uitzetten: dit bestand of de flag verwijderen; de instelling van het thema is niet aangeraakt.
  */
@@ -20,7 +20,7 @@ foreach (array('topbar_left', 'topbar_right', 'top_right_text') as $dtw_bz_mod) 
         if (!is_string($waarde) || !dtw_bezorgzin_aan()) {
             return $waarde;
         }
-        return str_ireplace('Eigen bezorgingsdienst', 'Gratis bezorgd in NL en BE', $waarde);
+        return str_ireplace('Eigen bezorgingsdienst', 'Gratis bezorgd vanaf &euro; 100, ook in Belgi&euml;', $waarde);
     }, 20);
 }
 unset($dtw_bz_mod);
