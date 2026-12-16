@@ -204,6 +204,14 @@ function dtw_lr_uit_de_winkel() {
         'sirius-gewachshaus-besondere-modelle' => '/tuinkas-sirius/',
         'premiumkas-fortuna'                   => '/tuinkas-fortuna/',
         'fruhbeet-levana'                      => '/product/kweekbak-levana/',
+        // Dubbele oude producten op privé gezet (ja Ilias 16-12-2026): voor bezoekers 404, dus hier doorverwijzen.
+        'vitavia-planet-2500'                  => '/tuinkas-planet-2500/',
+        'vitavia-planet-5000'                  => '/tuinkas-planet-5000/',
+        'vitavia-planet-6200'                  => '/tuinkas-planet-6200/',
+        'vitavia-uranus-6700'                  => '/tuinkas-uranus-6700/',
+        'vitavia-apollo-3800'                  => '/tuinkas-apollo-3800/',
+        'vitavia-apollo-5000'                  => '/tuinkas-apollo-5000/',
+        'vitavia-triton-3800'                  => '/tuinkas-triton-3800/',
         // Oude seriepagina's: naar de categorie Tuinkassen.
         'kweekkas-apollo'                      => '/product-categorie/tuinkas-kopen/',
         'kweekkas-planet'                      => '/product-categorie/tuinkas-kopen/',
