@@ -33,6 +33,17 @@ add_filter('option_wgact_plugin_options', function ($opties) {
     return $opties;
 }, 99);
 
+/**
+ * TrackBee zet in de browser meteen marketingcookies (_fbp, _ttp, _tb_*). Het script wacht daarom ook op een ja:
+ * het krijgt type text/plain en data-dtw-src; de banner zet het na toestemming alsnog neer. De serverkant van TrackBee blijft werken.
+ */
+add_filter('script_loader_tag', function ($tag, $handle, $src) {
+    if ($handle !== 'trackbee-script' || !dtw_cb_aan() || is_admin()) {
+        return $tag;
+    }
+    return '<script type="text/plain" data-dtw-wacht="marketing" id="trackbee-script-js" data-dtw-src="' . esc_url($src) . '"></script>' . "\n";
+}, 99, 3);
+
 /** Zo vroeg mogelijk in de kop: keuze lezen en, zonder ja, een lege fbq-wachtrij neerzetten zodat de Meta-pixel niet laadt. */
 add_action('wp_head', function () {
     if (!dtw_cb_aan() || is_admin()) {
@@ -103,10 +114,16 @@ add_action('wp_footer', function () {
     ['', '; domain=.'+h, '; domain='+h].forEach(function(dm){d.cookie=naam+'=; Max-Age=0; path=/'+dm;});
   }
   function laadMeta(){
-    if(!C.fbWacht||C.fbGeladen)return;
-    C.fbGeladen=true;
-    var t=d.createElement('script');t.async=true;t.src='https://connect.facebook.net/en_US/fbevents.js';
-    (d.head||d.body).appendChild(t);
+    if(C.fbWacht&&!C.fbGeladen){
+      C.fbGeladen=true;
+      var t=d.createElement('script');t.async=true;t.src='https://connect.facebook.net/en_US/fbevents.js';
+      (d.head||d.body).appendChild(t);
+    }
+    /* Tegengehouden scripts (TrackBee) alsnog neerzetten. */
+    Array.prototype.forEach.call(d.querySelectorAll('script[data-dtw-wacht][data-dtw-src]'),function(s){
+      var t=d.createElement('script');t.src=s.getAttribute('data-dtw-src');t.async=false;
+      s.removeAttribute('data-dtw-src');s.parentNode.insertBefore(t,s.nextSibling);
+    });
   }
   function kies(k){
     var oud=C.keuze;
@@ -135,6 +152,7 @@ add_action('wp_footer', function () {
   if(voet){var l=d.createElement('a');l.href='#cookie-instellingen';l.className='dtw-cookie-link';l.textContent='Cookie-instellingen';var wrap=d.createElement('div');wrap.appendChild(l);voet.appendChild(wrap);}
   if(!C.keuze){open();}
   else{
+    if(C.marketing){laadMeta();}
     /* Keuze bekend: de Pixel Manager gelijk laten lopen als zijn eigen opslag leeg is. */
     var n=0;(function sync(){
       var p=w.pmw&&w.pmw.consent;
