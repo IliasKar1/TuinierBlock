@@ -3,7 +3,7 @@
  * Plugin Name: DTW Meta-signalen (mu)
  * Description: Twee metingen voor Meta, via de browser (pixel) en via de server (Conversions API) met hetzelfde event-id, zodat Meta ze niet dubbel telt. (1) Contact bij een klik op een WhatsApp-knop: de offerteknop op de landings en de zwevende knop. (2) EchtBezoek op productpagina's en landings, na 60 seconden zichtbaar op de pagina en minstens 50% gescrold, één keer per paginabezoek. Het bestaande event "Click to Chat by HoliThemes" blijft ongemoeid. Op productie pas actief als het bestand dtw-meta-signalen.flag in mu-plugins staat.
  * Author: Daan (web-dev-agent)
- * Version: 0.1.4
+ * Version: 0.1.5
  *
  * Besluit eigenaar 28-11-2026 00:12 ("Ja nu bouwen"), opdracht marketing-manager 27-11 23:56.
  * Instellingen staan bovenaan (DTW_MS_*). Uitzetten: het bestand dtw-meta-signalen.flag verwijderen (productie), of dit bestand verwijderen of hernoemen.
@@ -110,6 +110,8 @@ add_action('wp_footer', function () {
      dan mag het signaal mee. Komt er later een banner die de pixel tegenhoudt tot er toestemming is, dan gaat hier vanzelf niets meer heen.
      Op de testsite (geen pixel) alleen als er een testcode is gezet. */
   function mag() {
+    /* Cookiebanner (dtw-cookiebanner, 17-12-2026): zonder ja gaat er niets heen, ook niet als er een oude _fbp-cookie staat. */
+    if (window.dtwCookie && !window.dtwCookie.marketing) return false;
     if (typeof window.fbq === 'function' || /(?:^|;\s*)_fbp=/.test(document.cookie)) return true;
     return !!C.test;
   }

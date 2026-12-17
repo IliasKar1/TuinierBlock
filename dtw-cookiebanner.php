@@ -1,0 +1,148 @@
+<?php
+/**
+ * Plugin Name: DTW Cookiebanner (mu)
+ * Description: Eigen, lichte cookiebanner (opdracht MM 16-12-2026 09:50, besluit Ilias). Weigeren en accepteren zijn even groot en staan naast elkaar. Zonder toestemming laadt de Meta-pixel niet (de wachtrij van fbq blijft lokaal, fbevents.js wordt niet opgehaald) en wachten Google Analytics en Google Ads in de Pixel Manager (expliciete toestemming + Google Consent Mode v2, hier afgedwongen via een filter op de instellingen). De servermeting (Conversions API) en de noodzakelijke cookies van de winkel blijven werken. Keuze in cookie dtw_cookiekeuze (ja/nee, 12 maanden); opnieuw kiezen via de link "Cookie-instellingen" onderaan elke pagina. Op productie pas met het bestand dtw-cookiebanner.flag in mu-plugins.
+ * Author: Daan (web-dev-agent)
+ * Version: 0.1.0
+ *
+ * Uitzetten: dit bestand of de flag verwijderen. De instellingen van de Pixel Manager zelf zijn niet aangeraakt.
+ * Testsite: ?dtw_fbtest=1 zet een nep-pixel (id 000000000000001) op de pagina om het tegenhouden van Meta te testen.
+ */
+
+defined('ABSPATH') || exit;
+
+function dtw_cb_aan() {
+    $host = (string) wp_parse_url(home_url(), PHP_URL_HOST);
+    return strpos($host, 'staging.') === 0 || file_exists(WPMU_PLUGIN_DIR . '/dtw-cookiebanner.flag');
+}
+
+function dtw_cb_testsite() {
+    return strpos((string) wp_parse_url(home_url(), PHP_URL_HOST), 'staging.') === 0;
+}
+
+/** Pixel Manager: expliciete toestemming en Google Consent Mode v2 aan, zolang de banner aan staat. */
+add_filter('option_wgact_plugin_options', function ($opties) {
+    if (!is_array($opties) || !dtw_cb_aan()) {
+        return $opties;
+    }
+    $opties['shop']['cookie_consent_mgmt']['explicit_consent'] = '1';
+    $opties['google']['consent_mode']['active']                = '1';
+    if (!isset($opties['google']['consent_mode']['regions']) || !is_array($opties['google']['consent_mode']['regions'])) {
+        $opties['google']['consent_mode']['regions'] = array();
+    }
+    return $opties;
+}, 99);
+
+/** Zo vroeg mogelijk in de kop: keuze lezen en, zonder ja, een lege fbq-wachtrij neerzetten zodat de Meta-pixel niet laadt. */
+add_action('wp_head', function () {
+    if (!dtw_cb_aan() || is_admin()) {
+        return;
+    }
+    ?>
+<script id="dtw-cookie-kern" data-cfasync="false">
+(function(w,d){
+  var m=d.cookie.match(/(?:^|;\s*)dtw_cookiekeuze=(ja|nee)/);
+  var k=m?m[1]:null;
+  w.dtwCookie={keuze:k,marketing:k==='ja',fbWacht:false};
+  if(k!=='ja'&&!w.fbq){
+    var n=w.fbq=function(){n.callMethod?n.callMethod.apply(n,arguments):n.queue.push(arguments)};
+    if(!w._fbq)w._fbq=n;n.push=n;n.loaded=!0;n.version='2.0';n.queue=[];
+    w.dtwCookie.fbWacht=true;
+  }
+})(window,document);
+</script>
+<style id="dtw-cookie-css">
+#dtw-cookie{display:none;position:fixed;left:16px;right:16px;bottom:16px;z-index:2147483000;max-width:560px;margin:0 auto;background:#F4EFE2;color:#1F3D2B;border:1px solid #C9D6BF;border-radius:14px;box-shadow:0 10px 40px rgba(20,40,28,.28);padding:18px 18px 16px;font-size:14px;line-height:1.5}
+#dtw-cookie.open{display:block}
+#dtw-cookie .dtw-c-titel{font-weight:700;font-size:16px;margin:0 0 6px}
+#dtw-cookie p{margin:0 0 14px;color:#1F3D2B}
+#dtw-cookie a{color:#1F3D2B;text-decoration:underline}
+#dtw-cookie .dtw-c-knoppen{display:flex;gap:10px}
+#dtw-cookie button{flex:1 1 0;min-height:46px;margin:0;border-radius:999px;border:2px solid #1F3D2B;background:#1F3D2B;color:#F4EFE2;font-size:15px;font-weight:600;letter-spacing:0;text-transform:none;cursor:pointer;line-height:1.2;padding:10px 12px}
+#dtw-cookie button:focus-visible{outline:3px solid #D9A441;outline-offset:2px}
+.dtw-cookie-link{display:inline-block;margin:6px 0;font-size:13px;opacity:.85;text-decoration:underline;cursor:pointer}
+@media (max-width:549px){#dtw-cookie{left:8px;right:8px;bottom:8px;padding:16px 14px 14px}}
+</style>
+    <?php
+    if (dtw_cb_testsite() && isset($_GET['dtw_fbtest'])) {
+        // Nep-pixel volgens het standaardfragment van Meta, alleen op de testsite, om het tegenhouden te testen.
+        echo "<script>!function(f,b,e,v,n,t,s){if(f.fbq)return;n=f.fbq=function(){n.callMethod?n.callMethod.apply(n,arguments):n.queue.push(arguments)};if(!f._fbq)f._fbq=n;n.push=n;n.loaded=!0;n.version='2.0';n.queue=[];t=b.createElement(e);t.async=!0;t.src=v;s=b.getElementsByTagName(e)[0];s.parentNode.insertBefore(t,s)}(window,document,'script','https://connect.facebook.net/en_US/fbevents.js');fbq('init','000000000000001');fbq('track','PageView');</script>\n";
+    }
+}, -1000);
+
+/** De banner zelf, onderaan de pagina. */
+add_action('wp_footer', function () {
+    if (!dtw_cb_aan() || is_admin()) {
+        return;
+    }
+    $privacy = esc_url(home_url('/privacybeleid/'));
+    ?>
+<div id="dtw-cookie" role="dialog" aria-modal="false" aria-labelledby="dtw-c-titel" aria-describedby="dtw-c-tekst">
+  <p class="dtw-c-titel" id="dtw-c-titel">Cookies</p>
+  <p id="dtw-c-tekst">We gebruiken noodzakelijke cookies, zodat je winkelwagen en afrekenen werken. Met jouw toestemming plaatsen Google en Meta ook cookies, om ons bezoek te meten en onze advertenties te verbeteren. <a href="<?php echo $privacy; ?>">Meer weten</a></p>
+  <div class="dtw-c-knoppen">
+    <button type="button" data-dtw-keuze="nee">Weigeren</button>
+    <button type="button" data-dtw-keuze="ja">Accepteren</button>
+  </div>
+</div>
+<script id="dtw-cookie-js" data-cfasync="false">
+(function(w,d){
+  var C=w.dtwCookie||{};
+  var el=d.getElementById('dtw-cookie');
+  if(!el)return;
+  function pmwZet(ja){
+    var n=0;
+    (function poging(){
+      var api=w.pmw&&w.pmw.consent&&w.pmw.consent.api;
+      if(api){try{ja?api.acceptAll():api.revokeAll();}catch(e){}return;}
+      if(n++<60)setTimeout(poging,250);
+    })();
+  }
+  function wis(naam){
+    var h=location.hostname.replace(/^www\./,'');
+    ['', '; domain=.'+h, '; domain='+h].forEach(function(dm){d.cookie=naam+'=; Max-Age=0; path=/'+dm;});
+  }
+  function laadMeta(){
+    if(!C.fbWacht||C.fbGeladen)return;
+    C.fbGeladen=true;
+    var t=d.createElement('script');t.async=true;t.src='https://connect.facebook.net/en_US/fbevents.js';
+    (d.head||d.body).appendChild(t);
+  }
+  function kies(k){
+    var oud=C.keuze;
+    d.cookie='dtw_cookiekeuze='+k+'; Max-Age=31536000; path=/; SameSite=Lax'+(location.protocol==='https:'?'; Secure':'');
+    C.keuze=k;C.marketing=(k==='ja');
+    el.classList.remove('open');
+    pmwZet(k==='ja');
+    if(k==='ja'){laadMeta();}
+    else if(oud==='ja'){
+      ['_fbp','_fbc','_gcl_au','_ga','_gid'].forEach(wis);
+      d.cookie.split(';').forEach(function(c){var nm=c.split('=')[0].trim();if(nm.indexOf('_ga_')===0)wis(nm);});
+      setTimeout(function(){location.reload();},150);
+    }
+  }
+  el.addEventListener('click',function(e){
+    var b=e.target.closest?e.target.closest('[data-dtw-keuze]'):null;
+    if(b)kies(b.getAttribute('data-dtw-keuze'));
+  });
+  function open(){el.classList.add('open');}
+  d.addEventListener('click',function(e){
+    var a=e.target.closest?e.target.closest('a[href$="#cookie-instellingen"],.dtw-cookie-link'):null;
+    if(a){e.preventDefault();open();}
+  });
+  /* Link "Cookie-instellingen" onderaan de pagina. */
+  var voet=d.querySelector('.absolute-footer .footer-primary')||d.querySelector('.absolute-footer')||d.querySelector('#footer')||d.querySelector('footer');
+  if(voet){var l=d.createElement('a');l.href='#cookie-instellingen';l.className='dtw-cookie-link';l.textContent='Cookie-instellingen';var wrap=d.createElement('div');wrap.appendChild(l);voet.appendChild(wrap);}
+  if(!C.keuze){open();}
+  else{
+    /* Keuze bekend: de Pixel Manager gelijk laten lopen als zijn eigen opslag leeg is. */
+    var n=0;(function sync(){
+      var p=w.pmw&&w.pmw.consent;
+      if(p&&p.settings&&p.api){try{if(!p.settings.get().visitorHasChosen){C.marketing?p.api.acceptAll():p.api.revokeAll();}}catch(e){}return;}
+      if(n++<60)setTimeout(sync,250);
+    })();
+  }
+})(window,document);
+</script>
+    <?php
+}, 5);
