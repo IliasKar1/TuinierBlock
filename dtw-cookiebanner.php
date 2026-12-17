@@ -1,12 +1,13 @@
 <?php
 /**
  * Plugin Name: DTW Cookiebanner (mu)
- * Description: Eigen, lichte cookiebanner (opdracht MM 16-12-2026 09:50, besluit Ilias). Weigeren en accepteren zijn even groot en staan naast elkaar. Zonder toestemming laadt de Meta-pixel niet (de wachtrij van fbq blijft lokaal, fbevents.js wordt niet opgehaald) en wachten Google Analytics en Google Ads in de Pixel Manager (expliciete toestemming + Google Consent Mode v2, hier afgedwongen via een filter op de instellingen). De servermeting (Conversions API) en de noodzakelijke cookies van de winkel blijven werken. Keuze in cookie dtw_cookiekeuze (ja/nee, 12 maanden); opnieuw kiezen via de link "Cookie-instellingen" onderaan elke pagina. Op productie pas met het bestand dtw-cookiebanner.flag in mu-plugins.
+ * Description: Eigen, lichte cookiebanner (opdracht MM 16-12-2026 09:50, besluit Ilias). Weigeren en accepteren zijn even groot en staan naast elkaar. Zonder toestemming laadt de Meta-pixel niet (de wachtrij van fbq blijft lokaal, fbevents.js wordt niet opgehaald) en wachten Google Analytics en Google Ads in de Pixel Manager (expliciete toestemming + Google Consent Mode v2, hier afgedwongen via een filter op de instellingen). Ook de servermeting naar Meta (Conversions API van Facebook for WooCommerce en Meta pixel for WordPress) en de _fbp/_fbc-cookies die die plugins vanaf de server zetten, wachten op een ja. Google krijgt zonder ja alleen pings zonder cookies (Consent Mode). De noodzakelijke cookies van de winkel blijven werken. Keuze in cookie dtw_cookiekeuze (ja/nee, 12 maanden); opnieuw kiezen via de link "Cookie-instellingen" onderaan elke pagina. Op productie pas met het bestand dtw-cookiebanner.flag in mu-plugins.
  * Author: Daan (web-dev-agent)
- * Version: 0.1.0
+ * Version: 0.2.0
  *
  * Uitzetten: dit bestand of de flag verwijderen. De instellingen van de Pixel Manager zelf zijn niet aangeraakt.
  * Testsite: ?dtw_fbtest=1 zet een nep-pixel (id 000000000000001) op de pagina om het tegenhouden van Meta te testen.
+ * Testsite: ?dtw_cbtest=capi toont of serverevents en _fbp-cookies worden tegengehouden (met en zonder cookie dtw_cookiekeuze=ja).
  */
 
 defined('ABSPATH') || exit;
@@ -18,6 +19,73 @@ function dtw_cb_aan() {
 
 function dtw_cb_testsite() {
     return strpos((string) wp_parse_url(home_url(), PHP_URL_HOST), 'staging.') === 0;
+}
+
+/** Heeft de bezoeker op Accepteren geklikt? Gelezen uit de cookie van de banner, dus ook bij AJAX-verzoeken. */
+function dtw_cb_toestemming() {
+    return isset($_COOKIE['dtw_cookiekeuze']) && $_COOKIE['dtw_cookiekeuze'] === 'ja';
+}
+
+/** Meta pixel for WordPress (official-facebook-pixel): serverevents alleen na een ja. */
+add_filter('before_conversions_api_event_sent', function ($events) {
+    if (!dtw_cb_aan() || dtw_cb_toestemming()) {
+        return $events;
+    }
+    return array();
+}, 99);
+
+/**
+ * Facebook for WooCommerce stuurt serverevents via wp_safe_remote_request naar graph.facebook.com/vXX/{pixel}/events.
+ * Zonder ja houden we alleen dat ene adres tegen en geven we een leeg, geslaagd antwoord terug (geen foutmeldingen in het log).
+ * De productcatalogus en andere verzoeken naar Meta gaan gewoon door.
+ */
+add_filter('pre_http_request', function ($pre, $args, $url) {
+    if ($pre !== false || !dtw_cb_aan() || dtw_cb_toestemming()) {
+        return $pre;
+    }
+    if (!preg_match('#^https://graph\.facebook\.com/(?:v[0-9.]+/)?[0-9]+/events(?:[/?]|$)#', (string) $url)) {
+        return $pre;
+    }
+    return array(
+        'headers'  => array(),
+        'body'     => '{"events_received":0,"dtw":"tegengehouden zonder toestemming"}',
+        'response' => array('code' => 200, 'message' => 'OK'),
+        'cookies'  => array(),
+        'filename' => null,
+    );
+}, 10, 3);
+
+/**
+ * Facebook for WooCommerce zet met zijn Parameter Builder vanaf de server de cookies _fbp en _fbc (ook bij wc-ajax).
+ * Zonder ja halen we die twee Set-Cookie-regels weg vlak voordat de headers de deur uit gaan; alle andere cookies blijven staan.
+ */
+function dtw_cb_schrap_fb_cookies() {
+    if (!dtw_cb_aan() || dtw_cb_toestemming() || headers_sent()) {
+        return;
+    }
+    $alle = headers_list();
+    $weg  = false;
+    $rest = array();
+    foreach ($alle as $h) {
+        if (stripos($h, 'set-cookie:') === 0) {
+            $waarde = ltrim(substr($h, 11));
+            if (strpos($waarde, '_fbp=') === 0 || strpos($waarde, '_fbc=') === 0) {
+                $weg = true;
+                continue;
+            }
+            $rest[] = $h;
+        }
+    }
+    if (!$weg) {
+        return;
+    }
+    header_remove('Set-Cookie');
+    foreach ($rest as $h) {
+        header($h, false);
+    }
+}
+if (function_exists('header_register_callback')) {
+    header_register_callback('dtw_cb_schrap_fb_cookies');
 }
 
 /** Pixel Manager: expliciete toestemming en Google Consent Mode v2 aan, zolang de banner aan staat. */
@@ -34,14 +102,21 @@ add_filter('option_wgact_plugin_options', function ($opties) {
 }, 99);
 
 /**
- * TrackBee zet in de browser meteen marketingcookies (_fbp, _ttp, _tb_*). Het script wacht daarom ook op een ja:
+ * TrackBee (en de Parameter Builder van Meta, zie hieronder) zet in de browser meteen marketingcookies (_fbp, _ttp, _tb_*). Het script wacht daarom ook op een ja:
  * het krijgt type text/plain en data-dtw-src; de banner zet het na toestemming alsnog neer. De serverkant van TrackBee blijft werken.
  */
 add_filter('script_loader_tag', function ($tag, $handle, $src) {
-    if ($handle !== 'trackbee-script' || !dtw_cb_aan() || is_admin()) {
+    if (!dtw_cb_aan() || is_admin()) {
         return $tag;
     }
-    return '<script type="text/plain" data-dtw-wacht="marketing" id="trackbee-script-js" data-dtw-src="' . esc_url($src) . '"></script>' . "\n";
+    if ($handle === 'trackbee-script') {
+        return '<script type="text/plain" data-dtw-wacht="marketing" id="trackbee-script-js" data-dtw-src="' . esc_url($src) . '"></script>' . "\n";
+    }
+    /* Facebook for WooCommerce: clientParamBuilder van Meta (S3) zet in de browser _fbp en _fbc. Ook wachten op een ja. */
+    if ($handle === 'facebook-capi-param-builder') {
+        return '<script type="text/plain" data-dtw-wacht="marketing" data-dtw-na="pb" id="facebook-capi-param-builder-js" data-dtw-src="' . esc_url($src) . '"></script>' . "\n";
+    }
+    return $tag;
 }, 99, 3);
 
 /** Zo vroeg mogelijk in de kop: keuze lezen en, zonder ja, een lege fbq-wachtrij neerzetten zodat de Meta-pixel niet laadt. */
@@ -81,6 +156,26 @@ add_action('wp_head', function () {
     }
 }, -1000);
 
+/** Alleen testsite: ?dtw_cbtest=capi laat zien wat er met serverevents en _fbp-cookies gebeurt. */
+add_action('template_redirect', function () {
+    if (!dtw_cb_testsite() || !isset($_GET['dtw_cbtest']) || $_GET['dtw_cbtest'] !== 'capi') {
+        return;
+    }
+    setcookie('_fbp', 'fb.1.1.dtwtest', time() + 600, '/');
+    setcookie('dtw_test_ander', '1', time() + 600, '/');
+    $r = wp_safe_remote_post('https://graph.facebook.com/v21.0/000000000000001/events', array('body' => '{}', 'timeout' => 8));
+    $uit = array(
+        'toestemming'           => dtw_cb_toestemming(),
+        'events_http_code'      => is_wp_error($r) ? 'fout: ' . $r->get_error_message() : wp_remote_retrieve_response_code($r),
+        'events_body'           => is_wp_error($r) ? '' : substr(wp_remote_retrieve_body($r), 0, 160),
+        'officieel_filter_over' => count((array) apply_filters('before_conversions_api_event_sent', array('nep-event'))),
+    );
+    nocache_headers();
+    header('Content-Type: text/plain; charset=utf-8');
+    echo wp_json_encode($uit);
+    exit;
+});
+
 /** De banner zelf, onderaan de pagina. */
 add_action('wp_footer', function () {
     if (!dtw_cb_aan() || is_admin()) {
@@ -119,9 +214,10 @@ add_action('wp_footer', function () {
       var t=d.createElement('script');t.async=true;t.src='https://connect.facebook.net/en_US/fbevents.js';
       (d.head||d.body).appendChild(t);
     }
-    /* Tegengehouden scripts (TrackBee) alsnog neerzetten. */
+    /* Tegengehouden scripts (TrackBee, Parameter Builder van Meta) alsnog neerzetten. */
     Array.prototype.forEach.call(d.querySelectorAll('script[data-dtw-wacht][data-dtw-src]'),function(s){
       var t=d.createElement('script');t.src=s.getAttribute('data-dtw-src');t.async=false;
+      if(s.getAttribute('data-dtw-na')==='pb'){t.onload=function(){try{if(w.clientParamBuilder)w.clientParamBuilder.processAndCollectAllParams(w.location.href);}catch(e){}};}
       s.removeAttribute('data-dtw-src');s.parentNode.insertBefore(t,s.nextSibling);
     });
   }
