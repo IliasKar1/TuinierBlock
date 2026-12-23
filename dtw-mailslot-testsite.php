@@ -50,4 +50,28 @@ add_action('rest_api_init', function () {
         'permission_callback' => function () { return current_user_can('manage_options'); },
         'callback' => function () { return get_option('dtw_mailslot_log', array()); },
     ));
+    /* Voorbeeld van een WooCommerce-mail voor een bestelling, zonder iets te versturen.
+       GET /wp-json/dtw/v1/mailvoorbeeld?order=<id>&mail=WC_Email_Customer_Completed_Order */
+    register_rest_route('dtw/v1', '/mailvoorbeeld', array(
+        'methods' => 'GET',
+        'permission_callback' => function () { return current_user_can('manage_woocommerce'); },
+        'callback' => function (WP_REST_Request $req) {
+            $mails  = WC()->mailer()->get_emails();
+            $klasse = sanitize_text_field((string) ($req->get_param('mail') ?: 'WC_Email_Customer_Completed_Order'));
+            if (empty($mails[$klasse])) {
+                return new WP_REST_Response(array('fout' => 'onbekende mail', 'beschikbaar' => array_keys($mails)), 404);
+            }
+            $order = wc_get_order((int) $req->get_param('order'));
+            if (!$order) {
+                return new WP_REST_Response(array('fout' => 'bestelling niet gevonden'), 404);
+            }
+            $m = $mails[$klasse];
+            $m->object    = $order;
+            $m->recipient = $order->get_billing_email();
+            $m->placeholders['{order_date}']   = wc_format_datetime($order->get_date_created());
+            $m->placeholders['{order_number}'] = $order->get_order_number();
+            return array('onderwerp' => $m->get_subject(), 'kop' => $m->get_heading(), 'aan' => $m->is_enabled(),
+                         'html' => $m->style_inline($m->get_content()));
+        },
+    ));
 });
