@@ -3,7 +3,7 @@
  * Plugin Name: DTW Reviewverzoek (mu)
  * Description: Stuurt 7 dagen nadat een bestelling op Voltooid is gezet één mail met het verzoek om een review op Google (knop) of Trustpilot (link). Tekst: Sanne, B1 (seo/B1_reviewverzoek-mail-en-whatsapp.md). Iedereen met een voltooide bestelling krijgt hetzelfde verzoek: geen selectie op tevredenheid, geen beloning (EU-regels, ACM). Eén keer per bestelling, met een afmeldlink. Bestellingen ouder dan 60 dagen krijgen niets (eerdere kopers gaan via de communicatie-agent, B3). Op productie pas actief met het bestand dtw-reviewverzoek.flag in mu-plugins.
  * Author: Daan (web-dev-agent)
- * Version: 0.1.0
+ * Version: 0.2.0
  *
  * Besluit eigenaar 13-12-2026: hij zet een bestelling op Voltooid op de dag van bezorging. Impactlijst MM 13-12, punt 4.
  * Voorbeeld bekijken (beheerders): GET /wp-json/dtw/v1/reviewverzoek?order=<id>   Logboek: GET /wp-json/dtw/v1/reviewverzoek-log
@@ -13,6 +13,8 @@
 defined('ABSPATH') || exit;
 
 const DTW_RV_DAGEN       = 7;
+const DTW_RV_UUR         = 19;   // verzendtijd (tijdzone van de site), keuze Ilias 24-12-2026
+const DTW_RV_MINUUT      = 30;
 const DTW_RV_MAX_LEEFTIJD = 60;   // dagen tussen bestellen en Voltooid; daarboven geen mail
 const DTW_RV_GOOGLE      = 'https://search.google.com/local/writereview?placeid=ChIJk3awriPRxUcRfGvHVnKw_6w';
 const DTW_RV_TRUSTPILOT  = 'https://nl.trustpilot.com/evaluate/detuinierwinkel.nl';
@@ -20,6 +22,12 @@ const DTW_RV_TRUSTPILOT  = 'https://nl.trustpilot.com/evaluate/detuinierwinkel.n
 function dtw_rv_aan() {
     $host = (string) wp_parse_url(home_url(), PHP_URL_HOST);
     return strpos($host, 'staging.') === 0 || file_exists(WPMU_PLUGIN_DIR . '/dtw-reviewverzoek.flag');
+}
+
+/* Dag 7 na Voltooid, om 19:30 (tijdzone van de site). */
+function dtw_rv_tijdstip($basis) {
+    $d = (new DateTimeImmutable('@' . (int) $basis))->setTimezone(wp_timezone());
+    return $d->modify('+' . DTW_RV_DAGEN . ' days')->setTime(DTW_RV_UUR, DTW_RV_MINUUT)->getTimestamp();
 }
 
 function dtw_rv_log($regel) {
@@ -58,7 +66,7 @@ add_action('woocommerce_order_status_completed', function ($order_id) {
         dtw_rv_log(array('order' => $order_id, 'uitkomst' => 'niet ingepland: bestelling ouder dan ' . DTW_RV_MAX_LEEFTIJD . ' dagen'));
         return;
     }
-    $wanneer = time() + DTW_RV_DAGEN * DAY_IN_SECONDS;
+    $wanneer = dtw_rv_tijdstip(time());
     if (function_exists('as_schedule_single_action')) {
         as_schedule_single_action($wanneer, 'dtw_reviewverzoek_stuur', array('order_id' => (int) $order_id), 'dtw');
     } else {
@@ -68,6 +76,32 @@ add_action('woocommerce_order_status_completed', function ($order_id) {
     $order->save_meta_data();
     dtw_rv_log(array('order' => $order_id, 'uitkomst' => 'ingepland voor ' . wp_date('Y-m-d H:i', $wanneer)));
 });
+
+/* ---------- eenmalig: al ingeplande verzoeken naar 19:30 op dezelfde dag ---------- */
+add_action('init', function () {
+    $tijd = sprintf('%02d:%02d', DTW_RV_UUR, DTW_RV_MINUUT);
+    if (get_option('dtw_rv_tijd') === $tijd || !function_exists('as_get_scheduled_actions') || !class_exists('ActionScheduler_Store')) {
+        return;
+    }
+    update_option('dtw_rv_tijd', $tijd);
+    $acties = as_get_scheduled_actions(array('hook' => 'dtw_reviewverzoek_stuur', 'status' => ActionScheduler_Store::STATUS_PENDING, 'per_page' => 200));
+    foreach ($acties as $actie) {
+        $args  = $actie->get_args();
+        $datum = $actie->get_schedule()->get_date();
+        if (!$datum || empty($args['order_id'])) {
+            continue;
+        }
+        $nieuw = (new DateTimeImmutable('@' . $datum->getTimestamp()))->setTimezone(wp_timezone())->setTime(DTW_RV_UUR, DTW_RV_MINUUT)->getTimestamp();
+        as_unschedule_action('dtw_reviewverzoek_stuur', $args, 'dtw');
+        as_schedule_single_action($nieuw, 'dtw_reviewverzoek_stuur', $args, 'dtw');
+        $order = wc_get_order((int) $args['order_id']);
+        if ($order) {
+            $order->update_meta_data('_dtw_rv_gepland', gmdate('c', $nieuw));
+            $order->save_meta_data();
+        }
+        dtw_rv_log(array('order' => (int) $args['order_id'], 'uitkomst' => 'verzet naar ' . wp_date('Y-m-d H:i', $nieuw)));
+    }
+}, 20);
 
 /* ---------- de mail ---------- */
 function dtw_rv_product($order) {
