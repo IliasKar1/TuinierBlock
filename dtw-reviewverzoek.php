@@ -3,7 +3,7 @@
  * Plugin Name: DTW Reviewverzoek (mu)
  * Description: Stuurt 7 dagen nadat een bestelling op Voltooid is gezet één mail met het verzoek om een review op Google (knop) of Trustpilot (link). Tekst: Sanne, B1 (seo/B1_reviewverzoek-mail-en-whatsapp.md). Iedereen met een voltooide bestelling krijgt hetzelfde verzoek: geen selectie op tevredenheid, geen beloning (EU-regels, ACM). Eén keer per bestelling, met een afmeldlink. Bestellingen ouder dan 60 dagen krijgen niets (eerdere kopers gaan via de communicatie-agent, B3). Op productie pas actief met het bestand dtw-reviewverzoek.flag in mu-plugins.
  * Author: Daan (web-dev-agent)
- * Version: 0.2.0
+ * Version: 0.2.1
  *
  * Besluit eigenaar 13-12-2026: hij zet een bestelling op Voltooid op de dag van bezorging. Impactlijst MM 13-12, punt 4.
  * Voorbeeld bekijken (beheerders): GET /wp-json/dtw/v1/reviewverzoek?order=<id>   Logboek: GET /wp-json/dtw/v1/reviewverzoek-log
@@ -81,6 +81,10 @@ add_action('woocommerce_order_status_completed', function ($order_id) {
 add_action('init', function () {
     $tijd = sprintf('%02d:%02d', DTW_RV_UUR, DTW_RV_MINUUT);
     if (get_option('dtw_rv_tijd') === $tijd || !function_exists('as_get_scheduled_actions') || !class_exists('ActionScheduler_Store')) {
+        return;
+    }
+    /* Slot: add_option is een INSERT op een unieke naam, dus maar één verzoek tegelijk komt hier voorbij. */
+    if (!add_option('dtw_rv_tijd_slot_' . str_replace(':', '', $tijd), current_time('mysql'), '', false)) {
         return;
     }
     update_option('dtw_rv_tijd', $tijd);
