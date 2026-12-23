@@ -3,7 +3,7 @@
  * Plugin Name: DTW Cookiebanner (mu)
  * Description: Eigen, lichte cookiebanner (opdracht MM 16-12-2026 09:50, besluit Ilias). Weigeren en accepteren zijn even groot en staan naast elkaar. Zonder toestemming laadt de Meta-pixel niet (de wachtrij van fbq blijft lokaal, fbevents.js wordt niet opgehaald) en wachten Google Analytics en Google Ads in de Pixel Manager (expliciete toestemming + Google Consent Mode v2, hier afgedwongen via een filter op de instellingen). Ook de servermeting naar Meta (Conversions API van Facebook for WooCommerce en Meta pixel for WordPress) en de _fbp/_fbc-cookies die die plugins vanaf de server zetten, wachten op een ja. Google krijgt zonder ja alleen pings zonder cookies (Consent Mode). De noodzakelijke cookies van de winkel blijven werken. Keuze in cookie dtw_cookiekeuze (ja/nee, 12 maanden); opnieuw kiezen via de link "Cookie-instellingen" onderaan elke pagina. Op productie pas met het bestand dtw-cookiebanner.flag in mu-plugins.
  * Author: Daan (web-dev-agent)
- * Version: 0.2.0
+ * Version: 0.3.0
  *
  * Uitzetten: dit bestand of de flag verwijderen. De instellingen van de Pixel Manager zelf zijn niet aangeraakt.
  * Testsite: ?dtw_fbtest=1 zet een nep-pixel (id 000000000000001) op de pagina om het tegenhouden van Meta te testen.
@@ -19,6 +19,16 @@ function dtw_cb_aan() {
 
 function dtw_cb_testsite() {
     return strpos((string) wp_parse_url(home_url(), PHP_URL_HOST), 'staging.') === 0;
+}
+
+/**
+ * Consent Mode v2 in de geavanceerde stand (opdracht MM 20-12 en 23-12): Google-tags laden altijd, maar zonder ja staan
+ * alle Google-toestemmingen op "denied". Google krijgt dan alleen pings zonder cookies en zonder identificatie, en modelleert de rest.
+ * Testsite: altijd aan. Productie: pas met het bestand dtw-consent-geavanceerd.flag in mu-plugins (zonder flag: basisstand zoals sinds 17-12).
+ * Meta verandert niet: zonder ja geen pixel, geen serverevents en geen _fbp/_fbc.
+ */
+function dtw_cb_geavanceerd() {
+    return dtw_cb_testsite() || file_exists(WPMU_PLUGIN_DIR . '/dtw-consent-geavanceerd.flag');
 }
 
 /** Heeft de bezoeker op Accepteren geklikt? Gelezen uit de cookie van de banner, dus ook bij AJAX-verzoeken. */
@@ -93,7 +103,7 @@ add_filter('option_wgact_plugin_options', function ($opties) {
     if (!is_array($opties) || !dtw_cb_aan()) {
         return $opties;
     }
-    $opties['shop']['cookie_consent_mgmt']['explicit_consent'] = '1';
+    $opties['shop']['cookie_consent_mgmt']['explicit_consent'] = dtw_cb_geavanceerd() ? '0' : '1';
     $opties['google']['consent_mode']['active']                = '1';
     if (!isset($opties['google']['consent_mode']['regions']) || !is_array($opties['google']['consent_mode']['regions'])) {
         $opties['google']['consent_mode']['regions'] = array();
@@ -130,6 +140,14 @@ add_action('wp_head', function () {
   var m=d.cookie.match(/(?:^|;\s*)dtw_cookiekeuze=(ja|nee)/);
   var k=m?m[1]:null;
   w.dtwCookie={keuze:k,marketing:k==='ja',fbWacht:false};
+<?php if (dtw_cb_geavanceerd()) : ?>
+  /* Consent Mode v2, geavanceerd: dit staat vóór elke Google-tag. Zonder ja alles op denied. */
+  w.dataLayer=w.dataLayer||[];
+  w.gtag=w.gtag||function(){w.dataLayer.push(arguments);};
+  var st=(k==='ja')?'granted':'denied';
+  w.gtag('consent','default',{ad_storage:st,analytics_storage:st,ad_user_data:st,ad_personalization:st,functionality_storage:'granted',security_storage:'granted',wait_for_update:500});
+  if(k!=='ja'){w.gtag('set','ads_data_redaction',true);w.gtag('set','url_passthrough',true);}
+<?php endif; ?>
   if(k!=='ja'&&!w.fbq){
     var n=w.fbq=function(){n.callMethod?n.callMethod.apply(n,arguments):n.queue.push(arguments)};
     if(!w._fbq)w._fbq=n;n.push=n;n.loaded=!0;n.version='2.0';n.queue=[];
