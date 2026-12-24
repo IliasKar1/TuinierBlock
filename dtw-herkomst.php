@@ -3,7 +3,7 @@
  * Plugin Name: DTW Herkomst bij afrekenen (mu)
  * Description: Vraag "Hoe heb je ons gevonden?" bij het afrekenen (opdracht MM 20-12 en 23-12, besluit Ilias). Niet verplicht. Het antwoord komt als meta dtw_herkomst bij de bestelling en staat in het beheer onder het factuuradres. Geen cookies, niets naar derden. Op productie pas met het bestand dtw-herkomst.flag in mu-plugins.
  * Author: Daan (web-dev-agent)
- * Version: 0.1.0
+ * Version: 0.1.1
  *
  * Overzicht (beheerders): GET /wp-json/dtw/v1/herkomst?dagen=90
  */
@@ -46,11 +46,29 @@ add_action('woocommerce_checkout_create_order', function ($order, $data) {
     if (!dtw_hk_aan()) {
         return;
     }
-    $k = isset($data['dtw_herkomst']) ? sanitize_key((string) $data['dtw_herkomst']) : '';
+    dtw_hk_zet($order, $data);
+}, 10, 2);
+
+/* Vangnet: sommige afrekenroutes geven het veld niet door in $data; dan uit het formulier zelf. */
+add_action('woocommerce_checkout_order_processed', function ($order_id, $data = array(), $order = null) {
+    if (!dtw_hk_aan()) {
+        return;
+    }
+    $order = $order instanceof WC_Order ? $order : wc_get_order($order_id);
+    if ($order && !$order->get_meta('dtw_herkomst') && dtw_hk_zet($order, (array) $data)) {
+        $order->save();
+    }
+}, 10, 3);
+
+function dtw_hk_zet($order, $data) {
+    $ruw = isset($data['dtw_herkomst']) ? $data['dtw_herkomst'] : (isset($_POST['dtw_herkomst']) ? wp_unslash($_POST['dtw_herkomst']) : ''); // phpcs:ignore WordPress.Security.NonceVerification -- nonce is al gecontroleerd door WooCommerce
+    $k = sanitize_key((string) $ruw);
     if ($k !== '' && isset(dtw_hk_keuzes()[$k])) {
         $order->update_meta_data('dtw_herkomst', $k);
+        return true;
     }
-}, 10, 2);
+    return false;
+}
 
 /* Tonen in het beheer. */
 add_action('woocommerce_admin_order_data_after_billing_address', function ($order) {
