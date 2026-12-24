@@ -2,7 +2,7 @@
 /**
  * Plugin Name: DTW klantmails (u-vorm)
  * Description: Mail "bestelling voltooid" in de u-vorm met de tekst van Sanne (24-12-2026): onderwerp, kop, opening met controlelijst, opbouwblok voor de Ida 900 en Ida 3300 (film en handleiding) en een afsluiting met WhatsApp. Voettekst van alle mails met WhatsApp. Besluit eigenaar 18-12: klantmails in de u-vorm. Testsite altijd aan; productie alleen met het schakelbestand dtw-klantmails.flag.
- * Version: 0.1.2
+ * Version: 0.1.3
  * Author: Daan (web-dev)
  */
 
@@ -131,7 +131,7 @@ function dtw_kmail_opening($order) {
 }
 
 function dtw_kmail_afsluiting() {
-    $h  = dtw_kmail_p('<strong>Vragen over de opbouw of over uw bestelling?</strong><br>Stuur ons een WhatsApp op <a href="https://wa.me/31640501317" style="color:' . DTW_KMAIL_FOREST . ';">06-40501317</a> (elke dag van 9 tot 22 uur) of mail naar <a href="mailto:info@detuinierwinkel.nl" style="color:' . DTW_KMAIL_FOREST . ';">info@detuinierwinkel.nl</a>. Zet uw bestelnummer erbij, dan kunnen we meteen kijken.');
+    $h  = dtw_kmail_p('<strong>Vragen over de opbouw of over uw bestelling?</strong><br>Stuur ons een WhatsApp op <a href="https://wa.me/31640501317" style="color:' . DTW_KMAIL_FOREST . ';">06-40501317</a> (elke dag van 9 tot 22 uur) of mail naar <a href="mailto:info@detuinierwinkel.nl" style="color:' . DTW_KMAIL_FOREST . ';">info@detuinierwinkel.nl</a>. Zet uw bestelnummer erbij, dan kunnen we direct in uw bestelling kijken. We reageren binnen één werkdag.');
     $h .= dtw_kmail_p('Veel plezier ermee.');
     $h .= dtw_kmail_p('Met vriendelijke groet,<br><strong style="color:' . DTW_KMAIL_FOREST . ';">Team De Tuinierwinkel</strong>');
     return $h;
