@@ -27,6 +27,7 @@ function dtw_hk_keuzes() {
 
 /* Het veld, onder de bestelnotities. */
 add_filter('woocommerce_checkout_fields', function ($velden) {
+    if (defined('DOING_AJAX') || (isset($_GET['wc-ajax']) && $_GET['wc-ajax'] === 'checkout')) { dtw_hk_debug('velden-filter tijdens ' . (isset($_GET['wc-ajax']) ? sanitize_key($_GET['wc-ajax']) : 'ajax')); }
     if (!dtw_hk_aan()) {
         return $velden;
     }
@@ -60,7 +61,17 @@ add_action('woocommerce_checkout_order_processed', function ($order_id, $data = 
     }
 }, 10, 3);
 
+function dtw_hk_debug($regel) {
+    if (strpos((string) wp_parse_url(home_url(), PHP_URL_HOST), 'staging.') !== 0) {
+        return;
+    }
+    $l = (array) get_option('dtw_hk_debug', array());
+    array_unshift($l, current_time('mysql') . ' ' . $regel);
+    update_option('dtw_hk_debug', array_slice($l, 0, 30), false);
+}
+
 function dtw_hk_zet($order, $data) {
+    dtw_hk_debug('zet order=' . ($order ? $order->get_id() : '-') . ' data=' . (isset($data['dtw_herkomst']) ? $data['dtw_herkomst'] : 'geen') . ' post=' . (isset($_POST['dtw_herkomst']) ? sanitize_key(wp_unslash($_POST['dtw_herkomst'])) : 'geen'));
     $ruw = isset($data['dtw_herkomst']) ? $data['dtw_herkomst'] : (isset($_POST['dtw_herkomst']) ? wp_unslash($_POST['dtw_herkomst']) : ''); // phpcs:ignore WordPress.Security.NonceVerification -- nonce is al gecontroleerd door WooCommerce
     $k = sanitize_key((string) $ruw);
     if ($k !== '' && isset(dtw_hk_keuzes()[$k])) {
@@ -100,7 +111,7 @@ add_action('rest_api_init', function () {
                 $regels[] = array('order' => $o->get_id(), 'datum' => $o->get_date_created() ? $o->get_date_created()->date('Y-m-d') : '',
                                   'antwoord' => $k, 'bron_woocommerce' => trim($o->get_meta('_wc_order_attribution_source_type') . ' ' . $o->get_meta('_wc_order_attribution_utm_source')));
             }
-            return array('aan' => dtw_hk_aan(), 'dagen' => $dagen, 'telling' => $telling, 'bestellingen' => $regels);
+            return array('debug' => get_option('dtw_hk_debug'), 'aan' => dtw_hk_aan(), 'dagen' => $dagen, 'telling' => $telling, 'bestellingen' => $regels);
         },
     ));
 });
