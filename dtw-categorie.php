@@ -3,7 +3,7 @@
  * Plugin Name: DTW Categoriepagina's (mu, alleen staging)
  * Description: Toont op een productcategorie en op de winkelpagina de inhoud van de pagina "cat-inhoud-<slug>" (gemaakt door WebDev/home/build_categorie.py) in plaats van het productraster van het thema. Adres, titel en zoekmachine-instellingen van de categorie blijven gelijk. Oude weergave bekijken: voeg ?oud=1 toe aan het adres. Werkt alleen op een host die met "staging." begint.
  * Author: Daan (web-dev-agent)
- * Version: 0.3.0
+ * Version: 0.3.1
  *
  * Uitzetten: dit bestand verwijderen of hernoemen. Er wordt niets in de database gewijzigd.
  */
@@ -64,6 +64,15 @@ add_action('template_redirect', function () {
             exit;
         }
     }
+
+    // De teller ("Resultaat 1-12 van de 29", "Showing all 10 results"), de sorteerknop en de filterknop van het thema
+    // horen bij het oude productraster en kloppen niet met onze kaarten (opdracht MM 19-12 19:46). Weghalen.
+    remove_action('flatsome_category_title_alt', 'woocommerce_result_count', 20);
+    remove_action('flatsome_category_title_alt', 'woocommerce_catalog_ordering', 30);
+    add_filter('body_class', function ($c) { $c[] = 'dtw-cat-actief'; return $c; });
+    add_action('wp_head', function () {
+        echo '<style id="dtw-cat-teller">.dtw-cat-actief .woocommerce-result-count,.dtw-cat-actief .woocommerce-ordering,.dtw-cat-actief .category-filtering{display:none!important}</style>' . "\n";
+    }, 99);
 
     // De inhoud is een HTML-blok; zonder de tekstfilters van WordPress tonen, zodat het script heel blijft.
     $html = preg_replace('/<!--\s*\/?wp:html\s*-->/', '', (string) $page->post_content);
