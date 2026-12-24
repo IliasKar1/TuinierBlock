@@ -3,7 +3,7 @@
  * Plugin Name: DTW Reviewverzoek (mu)
  * Description: Stuurt 7 dagen nadat een bestelling op Voltooid is gezet één mail met het verzoek om een review op Google (knop) of Trustpilot (link). Tekst: Sanne, B1 (seo/B1_reviewverzoek-mail-en-whatsapp.md). Iedereen met een voltooide bestelling krijgt hetzelfde verzoek: geen selectie op tevredenheid, geen beloning (EU-regels, ACM). Eén keer per bestelling, met een afmeldlink. Bestellingen ouder dan 60 dagen krijgen niets (eerdere kopers gaan via de communicatie-agent, B3). Op productie pas actief met het bestand dtw-reviewverzoek.flag in mu-plugins.
  * Author: Daan (web-dev-agent)
- * Version: 0.2.1
+ * Version: 0.3.0
  *
  * Besluit eigenaar 13-12-2026: hij zet een bestelling op Voltooid op de dag van bezorging. Impactlijst MM 13-12, punt 4.
  * Voorbeeld bekijken (beheerders): GET /wp-json/dtw/v1/reviewverzoek?order=<id>   Logboek: GET /wp-json/dtw/v1/reviewverzoek-log
@@ -122,20 +122,26 @@ function dtw_rv_product($order) {
     return $naam !== '' ? $naam : 'bestelling';
 }
 
+/* Link via onze eigen doorverwijzing, zodat we zien wie klikt (alleen ordernummer in ons logboek; geen cookies, geen pixel). */
+function dtw_rv_kliklink($order, $doel) {
+    return add_query_arg(array('dtw_review_klik' => $doel, 'o' => $order->get_id(), 't' => dtw_rv_token($order)), home_url('/'));
+}
+
+/* Tekst: Sanne, B1 in de u-vorm (seo/B1_reviewverzoek-mail-u-vorm.md, 24-12-2026). Besluit eigenaar 18-12: klantmails in de u-vorm. */
 function dtw_rv_html($order) {
-    $voornaam = trim((string) $order->get_billing_first_name());
+    $naam = trim($order->get_billing_first_name() . ' ' . $order->get_billing_last_name());
     $afmelden = add_query_arg(array('dtw_review_afmelden' => $order->get_id(), 't' => dtw_rv_token($order)), home_url('/'));
     $p = 'style="margin:0 0 14px;font-size:15px;line-height:1.55;color:#1A1A1A;"';
-    $h  = '<div style="display:none;max-height:0;overflow:hidden;">Twee minuten van je tijd helpen een volgende koper kiezen.</div>';
-    $h .= '<p ' . $p . '>Hoi' . ($voornaam !== '' ? ' ' . esc_html($voornaam) : '') . ',</p>';
-    $h .= '<p ' . $p . '>Ongeveer een week geleden bezorgden we je ' . esc_html(dtw_rv_product($order)) . '. Misschien staat hij al, misschien ligt hij nog in de doos tot het voorjaar. Allebei prima.</p>';
-    $h .= '<p ' . $p . '>Wil je ons vertellen hoe het ging? Over het bestellen, de bezorging en het contact met ons. Positief of kritisch: elke eerlijke review helpt een volgende koper kiezen, en helpt ons beter te worden.</p>';
-    $h .= '<p style="margin:22px 0;"><a href="' . esc_url(DTW_RV_GOOGLE) . '" style="background:#1F3D2B;color:#ffffff;text-decoration:none;padding:13px 22px;border-radius:8px;font-weight:600;font-size:15px;display:inline-block;">Schrijf een review op Google</a></p>';
-    $h .= '<p ' . $p . '>Liever Trustpilot? Dat kan <a href="' . esc_url(DTW_RV_TRUSTPILOT) . '">hier</a>.</p>';
-    $h .= '<p ' . $p . '>Het kost een paar minuten. Je krijgt er niets voor terug; zo blijven reviews eerlijk.</p>';
-    $h .= '<p ' . $p . '>Ging er iets niet goed, of mis je een onderdeel? Laat het ons dan ook weten, zodat we het kunnen oplossen. Stuur een WhatsApp naar <a href="https://wa.me/31640501317">06-40501317</a> (elke dag van 9 tot 22 uur) of mail naar <a href="mailto:info@detuinierwinkel.nl">info@detuinierwinkel.nl</a>.</p>';
-    $h .= '<p ' . $p . '>Hartelijke groet,<br>De Tuinierwinkel<br>Familiebedrijf uit Gouda</p>';
-    $h .= '<p style="margin:24px 0 0;font-size:12px;line-height:1.5;color:#6B6B6B;">Je krijgt deze mail omdat je bij ons bestelde (bestelling ' . esc_html($order->get_order_number()) . '). We vragen het één keer. Liever geen mails meer van ons? <a href="' . esc_url($afmelden) . '" style="color:#6B6B6B;">Afmelden</a></p>';
+    $h  = '<div style="display:none;max-height:0;overflow:hidden;">Twee minuten van uw tijd helpen een volgende koper kiezen.</div>';
+    $h .= '<p ' . $p . '>Beste ' . ($naam !== '' ? esc_html($naam) : 'klant') . ',</p>';
+    $h .= '<p ' . $p . '>Ongeveer een week geleden bezorgden we uw ' . esc_html(dtw_rv_product($order)) . '. Misschien staat hij al, misschien ligt hij nog in de doos tot het voorjaar. Allebei prima.</p>';
+    $h .= '<p ' . $p . '>Wilt u ons vertellen hoe het ging? Over het bestellen, de bezorging en het contact met ons. Positief of kritisch: elke eerlijke review helpt een volgende koper kiezen, en helpt ons beter te worden.</p>';
+    $h .= '<p style="margin:22px 0;"><a href="' . esc_url(dtw_rv_kliklink($order, 'google')) . '" style="background:#1F3D2B;color:#ffffff;text-decoration:none;padding:13px 22px;border-radius:8px;font-weight:600;font-size:15px;display:inline-block;">Schrijf een review op Google</a></p>';
+    $h .= '<p ' . $p . '>Liever Trustpilot? Dat kan <a href="' . esc_url(dtw_rv_kliklink($order, 'trustpilot')) . '">hier</a>.</p>';
+    $h .= '<p ' . $p . '>Het kost een paar minuten. U krijgt er niets voor terug; zo blijven reviews eerlijk.</p>';
+    $h .= '<p ' . $p . '>Ging er iets niet goed, of mist u een onderdeel? Laat het ons dan ook weten, zodat we het kunnen oplossen. Stuur een WhatsApp naar <a href="https://wa.me/31640501317">06-40501317</a> (elke dag van 9 tot 22 uur) of mail naar <a href="mailto:info@detuinierwinkel.nl">info@detuinierwinkel.nl</a>.</p>';
+    $h .= '<p ' . $p . '>Met vriendelijke groet,<br>Team De Tuinierwinkel</p>';
+    $h .= '<p style="margin:24px 0 0;font-size:12px;line-height:1.5;color:#6B6B6B;">U krijgt deze mail omdat u bij ons bestelde (bestelling ' . esc_html($order->get_order_number()) . '). We vragen het één keer. Liever geen mails meer van ons? <a href="' . esc_url($afmelden) . '" style="color:#6B6B6B;">Afmelden</a></p>';
     return $h;
 }
 
@@ -172,6 +178,25 @@ function dtw_rv_stuur($order_id) {
     dtw_rv_log(array('order' => $order_id, 'uitkomst' => $ok ? 'verstuurd' : 'mailer meldde een fout'));
 }
 add_action('dtw_reviewverzoek_stuur', 'dtw_rv_stuur');
+
+/* ---------- klikteller: doorverwijzen naar Google of Trustpilot ---------- */
+add_action('init', function () {
+    if (empty($_GET['dtw_review_klik'])) {
+        return;
+    }
+    $doelen = array('google' => DTW_RV_GOOGLE, 'trustpilot' => DTW_RV_TRUSTPILOT);
+    $doel = sanitize_key(wp_unslash($_GET['dtw_review_klik']));
+    if (!isset($doelen[$doel])) {
+        return;
+    }
+    $order = !empty($_GET['o']) ? wc_get_order((int) $_GET['o']) : null;
+    if ($order && !empty($_GET['t']) && hash_equals(dtw_rv_token($order), (string) wp_unslash($_GET['t']))) {
+        dtw_rv_log(array('order' => $order->get_id(), 'uitkomst' => 'klik ' . $doel));
+    }
+    nocache_headers();
+    wp_redirect($doelen[$doel], 302, 'DTW reviewverzoek');
+    exit;
+}, 1);
 
 /* ---------- afmelden ---------- */
 add_action('init', function () {
