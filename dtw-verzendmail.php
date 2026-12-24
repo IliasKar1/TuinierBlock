@@ -2,7 +2,7 @@
 /**
  * Plugin Name: DTW verzendmail (status Verzonden + bezorgdag)
  * Description: Eigen bestelstatus "Verzonden" met in de bestelling een veld voor de bezorgdag en twee vinkjes (fabrikant levert rechtstreeks, montage). Zodra een bestelling op Verzonden staat én een bezorgdag heeft, gaat er één keer een mail naar de klant in de u-vorm, tekst Sanne versie 4 (24-12-2026). Zonder bezorgdag gaat er geen mail; dan komt er een notitie bij de bestelling. Besluit eigenaar 24-12 (03:28 en 11:35, via MM). Testsite altijd aan; productie alleen met het schakelbestand dtw-verzendmail.flag.
- * Version: 0.1.0
+ * Version: 0.1.1
  * Author: Daan (web-dev)
  */
 
@@ -117,6 +117,14 @@ add_action('woocommerce_process_shop_order_meta', function ($order_id) {
         dtw_vzm_stuur($order);
     }
 }, 60);
+
+/* Ook als de bezorgdag op een andere manier wordt opgeslagen (koppeling, bulk): na elke opslag nakijken. */
+add_action('woocommerce_update_order', function ($order_id, $order = null) {
+    $order = $order instanceof WC_Order ? $order : wc_get_order($order_id);
+    if ($order && $order->get_status() === 'verzonden') {
+        dtw_vzm_stuur($order);
+    }
+}, 20, 2);
 
 add_action('woocommerce_order_status_verzonden', function ($order_id, $order = null) {
     $order = $order instanceof WC_Order ? $order : wc_get_order($order_id);
