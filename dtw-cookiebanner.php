@@ -3,7 +3,7 @@
  * Plugin Name: DTW Cookiebanner (mu)
  * Description: Eigen, lichte cookiebanner (opdracht MM 16-12-2026 09:50, besluit Ilias). Weigeren en accepteren zijn even groot en staan naast elkaar. Zonder toestemming laadt de Meta-pixel niet (de wachtrij van fbq blijft lokaal, fbevents.js wordt niet opgehaald) en wachten Google Analytics en Google Ads in de Pixel Manager (expliciete toestemming + Google Consent Mode v2, hier afgedwongen via een filter op de instellingen). Ook de servermeting naar Meta (Conversions API van Facebook for WooCommerce en Meta pixel for WordPress) en de _fbp/_fbc-cookies die die plugins vanaf de server zetten, wachten op een ja. Google krijgt zonder ja alleen pings zonder cookies (Consent Mode). De noodzakelijke cookies van de winkel blijven werken. Keuze in cookie dtw_cookiekeuze (ja/nee, 12 maanden); opnieuw kiezen via de link "Cookie-instellingen" onderaan elke pagina. Op productie pas met het bestand dtw-cookiebanner.flag in mu-plugins.
  * Author: Daan (web-dev-agent)
- * Version: 0.4.0
+ * Version: 0.4.1
  *
  * Uitzetten: dit bestand of de flag verwijderen. De instellingen van de Pixel Manager zelf zijn niet aangeraakt.
  * Testsite: ?dtw_fbtest=1 zet een nep-pixel (id 000000000000001) op de pagina om het tegenhouden van Meta te testen.
@@ -97,6 +97,57 @@ function dtw_cb_schrap_fb_cookies() {
 if (function_exists('header_register_callback')) {
     header_register_callback('dtw_cb_schrap_fb_cookies');
 }
+
+/** Bronvermelding van WooCommerce (order attribution, sbjs_-cookies) standaard uit; de banner zet hem na een ja aan in de browser. */
+add_filter('wc_order_attribution_allow_tracking', function ($mag) {
+    return dtw_cb_aan() ? false : $mag;
+}, 99);
+
+/**
+ * TrackBee schrijft bij elke bestelling _tb_user_data_consent en _tb_personalization_consent = GRANTED, ook bij weigeraars.
+ * Bij het afrekenen leggen we de keuze van de banner vast (_dtw_cookiekeuze, ja/nee). Bij "nee" zetten we die twee velden op DENIED,
+ * bij elke opslag van de bestelling en na het afrekenen, zodat ook een latere schrijfactie van TrackBee wordt rechtgezet.
+ */
+function dtw_cb_keuze_bij_bestelling($order) {
+    if (dtw_cb_aan() && $order instanceof WC_Order) {
+        $order->update_meta_data('_dtw_cookiekeuze', dtw_cb_toestemming() ? 'ja' : 'nee');
+    }
+}
+add_action('woocommerce_checkout_create_order', 'dtw_cb_keuze_bij_bestelling', 5);
+add_action('woocommerce_store_api_checkout_update_order_from_request', 'dtw_cb_keuze_bij_bestelling', 5);
+
+function dtw_cb_tb_weiger($order) {
+    if (!$order instanceof WC_Order || $order->get_meta('_dtw_cookiekeuze') !== 'nee') {
+        return false;
+    }
+    $gewijzigd = false;
+    foreach (array('_tb_user_data_consent', '_tb_personalization_consent') as $sleutel) {
+        $waarde = (string) $order->get_meta($sleutel);
+        if ($waarde !== '' && $waarde !== 'DENIED') {
+            $order->update_meta_data($sleutel, 'DENIED');
+            $gewijzigd = true;
+        }
+    }
+    return $gewijzigd;
+}
+add_action('woocommerce_before_order_object_save', function ($order) {
+    if (dtw_cb_aan()) {
+        dtw_cb_tb_weiger($order);
+    }
+}, 99);
+function dtw_cb_tb_weiger_na($order_id) {
+    if (!dtw_cb_aan()) {
+        return;
+    }
+    $order = wc_get_order(is_object($order_id) ? $order_id->get_id() : $order_id);
+    if ($order && dtw_cb_tb_weiger($order)) {
+        $order->save_meta_data();
+    }
+}
+add_action('woocommerce_checkout_order_processed', 'dtw_cb_tb_weiger_na', 999);
+add_action('woocommerce_store_api_checkout_order_processed', 'dtw_cb_tb_weiger_na', 999);
+add_action('woocommerce_thankyou', 'dtw_cb_tb_weiger_na', 999);
+add_action('woocommerce_payment_complete', 'dtw_cb_tb_weiger_na', 999);
 
 /** Pixel Manager: expliciete toestemming en Google Consent Mode v2 aan, zolang de banner aan staat. */
 add_filter('option_wgact_plugin_options', function ($opties) {
@@ -248,11 +299,11 @@ add_action('wp_footer', function () {
     if (!dtw_cb_aan() || is_admin()) {
         return;
     }
-    $privacy = esc_url(home_url('/privacybeleid/'));
+    $privacy = esc_url(home_url('/privacybeleid/#cookies'));
     ?>
 <div id="dtw-cookie" role="dialog" aria-modal="false" aria-labelledby="dtw-c-titel" aria-describedby="dtw-c-tekst">
-  <p class="dtw-c-titel" id="dtw-c-titel">Mogen we meten?</p>
-  <p id="dtw-c-tekst">Met je toestemming plaatsen Google en Meta cookies. Zo zien we wat werkt op onze site en verbeteren we onze advertenties. Zonder toestemming werkt de winkel gewoon. <a href="<?php echo $privacy; ?>">Meer weten</a></p>
+  <p class="dtw-c-titel" id="dtw-c-titel">Mogen we meten met cookies?</p>
+  <p id="dtw-c-tekst">Met je toestemming plaatsen Google, Meta en TrackBee cookies. Zo zien we wat werkt op onze site en verbeteren we onze advertenties. Zonder toestemming komen die cookies er niet, en krijgt alleen Google meldingen zonder cookies over je bezoek en je bestelling. De winkel werkt gewoon. <a href="<?php echo $privacy; ?>">Meer weten</a></p>
   <div class="dtw-c-knoppen">
     <button type="button" data-dtw-keuze="nee">Weigeren</button>
     <button type="button" data-dtw-keuze="ja">Accepteren</button>
@@ -296,6 +347,15 @@ add_action('wp_footer', function () {
       if(navigator.sendBeacon){navigator.sendBeacon(u,b);}else{fetch(u,{method:'POST',body:b,keepalive:true,credentials:'omit'});}
     }catch(e){}
   }
+  /* Bronvermelding van WooCommerce (sbjs_-cookies): pas na een ja (Sanne OPEN 7, 24-12). */
+  function wcBron(ja){
+    var n=0;
+    (function poging(){
+      var a=w.wc_order_attribution;
+      if(a&&a.setOrderTracking){try{a.setOrderTracking(!!ja);}catch(e){}return;}
+      if(n++<60)setTimeout(poging,250);
+    })();
+  }
   function kies(k){
     tel(k);
     var oud=C.keuze;
@@ -303,9 +363,10 @@ add_action('wp_footer', function () {
     C.keuze=k;C.marketing=(k==='ja');
     el.classList.remove('open');
     pmwZet(k==='ja');
-    if(k==='ja'){laadMeta();}
+    if(k==='ja'){laadMeta();wcBron(true);}
     else if(oud==='ja'){
-      ['_fbp','_fbc','_gcl_au','_ga','_gid'].forEach(wis);
+      wcBron(false);
+      ['_fbp','_fbc','_gcl_au','_ga','_gid','sbjs_migrations','sbjs_current_add','sbjs_first_add','sbjs_current','sbjs_first','sbjs_udata','sbjs_session'].forEach(wis);
       d.cookie.split(';').forEach(function(c){var nm=c.split('=')[0].trim();if(nm.indexOf('_ga_')===0)wis(nm);});
       setTimeout(function(){location.reload();},150);
     }
@@ -324,7 +385,7 @@ add_action('wp_footer', function () {
   if(voet){var l=d.createElement('a');l.href='#cookie-instellingen';l.className='dtw-cookie-link';l.textContent='Cookie-instellingen';var wrap=d.createElement('div');wrap.appendChild(l);voet.appendChild(wrap);}
   if(!C.keuze){open();tel('getoond');}
   else{
-    if(C.marketing){laadMeta();}
+    if(C.marketing){laadMeta();wcBron(true);}
     /* Keuze bekend: de Pixel Manager gelijk laten lopen als zijn eigen opslag leeg is. */
     var n=0;(function sync(){
       var p=w.pmw&&w.pmw.consent;
