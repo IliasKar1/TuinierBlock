@@ -3,7 +3,7 @@
  * Plugin Name: DTW Cookiebanner (mu)
  * Description: Eigen, lichte cookiebanner (opdracht MM 16-12-2026 09:50, besluit Ilias). Weigeren en accepteren zijn even groot en staan naast elkaar. Zonder toestemming laadt de Meta-pixel niet (de wachtrij van fbq blijft lokaal, fbevents.js wordt niet opgehaald) en wachten Google Analytics en Google Ads in de Pixel Manager (expliciete toestemming + Google Consent Mode v2, hier afgedwongen via een filter op de instellingen). Ook de servermeting naar Meta (Conversions API van Facebook for WooCommerce en Meta pixel for WordPress) en de _fbp/_fbc-cookies die die plugins vanaf de server zetten, wachten op een ja. Google krijgt zonder ja alleen pings zonder cookies (Consent Mode). De noodzakelijke cookies van de winkel blijven werken. Keuze in cookie dtw_cookiekeuze (ja/nee, 12 maanden); opnieuw kiezen via de link "Cookie-instellingen" onderaan elke pagina. Op productie pas met het bestand dtw-cookiebanner.flag in mu-plugins.
  * Author: Daan (web-dev-agent)
- * Version: 0.3.1
+ * Version: 0.4.0
  *
  * Uitzetten: dit bestand of de flag verwijderen. De instellingen van de Pixel Manager zelf zijn niet aangeraakt.
  * Testsite: ?dtw_fbtest=1 zet een nep-pixel (id 000000000000001) op de pagina om het tegenhouden van Meta te testen.
@@ -171,7 +171,7 @@ add_action('wp_head', function () {
 #dtw-cookie button{flex:1 1 0;min-height:46px;margin:0;border-radius:999px;border:2px solid #1F3D2B;background:#1F3D2B;color:#F4EFE2;font-size:15px;font-weight:600;letter-spacing:0;text-transform:none;cursor:pointer;line-height:1.2;padding:10px 12px}
 #dtw-cookie button:focus-visible{outline:3px solid #D9A441;outline-offset:2px}
 .dtw-cookie-link{display:inline-block;margin:6px 0;font-size:13px;opacity:.85;text-decoration:underline;cursor:pointer}
-@media (max-width:549px){#dtw-cookie{left:8px;right:8px;bottom:8px;padding:16px 14px 14px}}
+@media (max-width:549px){#dtw-cookie{left:8px;right:8px;bottom:8px;padding:12px 12px 10px;font-size:13.5px;line-height:1.45;border-radius:12px}#dtw-cookie .dtw-c-titel{font-size:15px;margin:0 0 3px}#dtw-cookie p{margin:0 0 10px}#dtw-cookie .dtw-c-knoppen{gap:8px}#dtw-cookie button{min-height:44px;font-size:15px;padding:8px 10px}}
 </style>
     <?php
     if (dtw_cb_testsite() && isset($_GET['dtw_fbtest'])) {
@@ -200,6 +200,49 @@ add_action('template_redirect', function () {
     exit;
 });
 
+/** Anonieme teller van de banner: per dag hoe vaak getoond, Accepteren en Weigeren. Geen cookies, geen IP, geen identificatie. */
+add_action('rest_api_init', function () {
+    if (!dtw_cb_aan()) {
+        return;
+    }
+    register_rest_route('dtw/v1', '/cookieteller', array(
+        'methods'             => 'POST',
+        'permission_callback' => '__return_true',
+        'callback'            => function (WP_REST_Request $req) {
+            $k = (string) $req->get_param('k');
+            if (!in_array($k, array('getoond', 'ja', 'nee'), true)) {
+                return new WP_REST_Response(null, 204);
+            }
+            $dag = wp_date('Y-m-d');
+            $t = get_option('dtw_cookieteller', array());
+            $t = is_array($t) ? $t : array();
+            if (!isset($t[$dag])) {
+                $t[$dag] = array('getoond' => 0, 'ja' => 0, 'nee' => 0);
+            }
+            $t[$dag][$k]++;
+            krsort($t);
+            update_option('dtw_cookieteller', array_slice($t, 0, 180, true), false);
+            $r = new WP_REST_Response(null, 204);
+            $r->header('Cache-Control', 'no-store');
+            return $r;
+        },
+    ));
+    register_rest_route('dtw/v1', '/cookieteller-stand', array(
+        'methods'             => 'GET',
+        'permission_callback' => function () { return current_user_can('manage_woocommerce'); },
+        'callback'            => function () {
+            $t = (array) get_option('dtw_cookieteller', array());
+            $uit = array();
+            foreach ($t as $dag => $r) {
+                $keuzes = (int) $r['ja'] + (int) $r['nee'];
+                $uit[] = array('dag' => $dag, 'getoond' => (int) $r['getoond'], 'ja' => (int) $r['ja'], 'nee' => (int) $r['nee'],
+                               'pct_ja_van_keuzes' => $keuzes ? round(100 * $r['ja'] / $keuzes, 1) : null);
+            }
+            return array('geavanceerd' => dtw_cb_geavanceerd(), 'dagen' => $uit);
+        },
+    ));
+});
+
 /** De banner zelf, onderaan de pagina. */
 add_action('wp_footer', function () {
     if (!dtw_cb_aan() || is_admin()) {
@@ -208,8 +251,8 @@ add_action('wp_footer', function () {
     $privacy = esc_url(home_url('/privacybeleid/'));
     ?>
 <div id="dtw-cookie" role="dialog" aria-modal="false" aria-labelledby="dtw-c-titel" aria-describedby="dtw-c-tekst">
-  <p class="dtw-c-titel" id="dtw-c-titel">Cookies</p>
-  <p id="dtw-c-tekst">We gebruiken noodzakelijke cookies, zodat je winkelwagen en afrekenen werken. Met jouw toestemming plaatsen Google en Meta ook cookies, om ons bezoek te meten en onze advertenties te verbeteren. <a href="<?php echo $privacy; ?>">Meer weten</a></p>
+  <p class="dtw-c-titel" id="dtw-c-titel">Mogen we meten?</p>
+  <p id="dtw-c-tekst">Met je toestemming plaatsen Google en Meta cookies. Zo zien we wat werkt op onze site en verbeteren we onze advertenties. Zonder toestemming werkt de winkel gewoon. <a href="<?php echo $privacy; ?>">Meer weten</a></p>
   <div class="dtw-c-knoppen">
     <button type="button" data-dtw-keuze="nee">Weigeren</button>
     <button type="button" data-dtw-keuze="ja">Accepteren</button>
@@ -245,7 +288,16 @@ add_action('wp_footer', function () {
       s.removeAttribute('data-dtw-src');s.parentNode.insertBefore(t,s.nextSibling);
     });
   }
+  /* Anonieme teller (geen cookies, geen IP, geen id): alleen 'getoond', 'ja' of 'nee' per dag. */
+  function tel(k){
+    try{
+      if(navigator.webdriver)return;
+      var u='<?php echo esc_url_raw(rest_url('dtw/v1/cookieteller')); ?>',b=new URLSearchParams();b.append('k',k);
+      if(navigator.sendBeacon){navigator.sendBeacon(u,b);}else{fetch(u,{method:'POST',body:b,keepalive:true,credentials:'omit'});}
+    }catch(e){}
+  }
   function kies(k){
+    tel(k);
     var oud=C.keuze;
     d.cookie='dtw_cookiekeuze='+k+'; Max-Age=31536000; path=/; SameSite=Lax'+(location.protocol==='https:'?'; Secure':'');
     C.keuze=k;C.marketing=(k==='ja');
@@ -270,7 +322,7 @@ add_action('wp_footer', function () {
   /* Link "Cookie-instellingen" onderaan de pagina. */
   var voet=d.querySelector('.absolute-footer .footer-primary')||d.querySelector('.absolute-footer')||d.querySelector('#footer')||d.querySelector('footer');
   if(voet){var l=d.createElement('a');l.href='#cookie-instellingen';l.className='dtw-cookie-link';l.textContent='Cookie-instellingen';var wrap=d.createElement('div');wrap.appendChild(l);voet.appendChild(wrap);}
-  if(!C.keuze){open();}
+  if(!C.keuze){open();tel('getoond');}
   else{
     if(C.marketing){laadMeta();}
     /* Keuze bekend: de Pixel Manager gelijk laten lopen als zijn eigen opslag leeg is. */
