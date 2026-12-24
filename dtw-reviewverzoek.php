@@ -3,7 +3,7 @@
  * Plugin Name: DTW Reviewverzoek (mu)
  * Description: Stuurt 7 dagen nadat een bestelling op Voltooid is gezet één mail met het verzoek om een review op Google (knop) of Trustpilot (link). Tekst: Sanne, B1 (seo/B1_reviewverzoek-mail-en-whatsapp.md). Iedereen met een voltooide bestelling krijgt hetzelfde verzoek: geen selectie op tevredenheid, geen beloning (EU-regels, ACM). Eén keer per bestelling, met een afmeldlink. Bestellingen ouder dan 60 dagen krijgen niets (eerdere kopers gaan via de communicatie-agent, B3). Op productie pas actief met het bestand dtw-reviewverzoek.flag in mu-plugins.
  * Author: Daan (web-dev-agent)
- * Version: 0.3.0
+ * Version: 0.3.1
  *
  * Besluit eigenaar 13-12-2026: hij zet een bestelling op Voltooid op de dag van bezorging. Impactlijst MM 13-12, punt 4.
  * Voorbeeld bekijken (beheerders): GET /wp-json/dtw/v1/reviewverzoek?order=<id>   Logboek: GET /wp-json/dtw/v1/reviewverzoek-log
@@ -180,7 +180,7 @@ function dtw_rv_stuur($order_id) {
 add_action('dtw_reviewverzoek_stuur', 'dtw_rv_stuur');
 
 /* ---------- klikteller: doorverwijzen naar Google of Trustpilot ---------- */
-add_action('init', function () {
+add_action('wp_loaded', function () {
     if (empty($_GET['dtw_review_klik'])) {
         return;
     }
@@ -196,10 +196,10 @@ add_action('init', function () {
     nocache_headers();
     wp_redirect($doelen[$doel], 302, 'DTW reviewverzoek');
     exit;
-}, 1);
+}, 1); /* wp_loaded: pas dan kan WooCommerce bestellingen ophalen */
 
 /* ---------- afmelden ---------- */
-add_action('init', function () {
+add_action('wp_loaded', function () {
     if (empty($_GET['dtw_review_afmelden']) || empty($_GET['t'])) {
         return;
     }
