@@ -191,7 +191,7 @@ add_action('wp_loaded', function () {
     }
     $order = !empty($_GET['o']) ? wc_get_order((int) $_GET['o']) : null;
     if (strpos((string) wp_parse_url(home_url(), PHP_URL_HOST), 'staging.') === 0) { /* TIJDELIJK */
-        dtw_rv_log(array('order' => (int) ($_GET['o'] ?? 0), 'uitkomst' => 'debug klik: order=' . ($order ? get_class($order) : 'geen') . ' mail=' . ($order ? strlen($order->get_billing_email()) : '-') . ' t_ok=' . ($order && hash_equals(dtw_rv_token($order), (string) wp_unslash($_GET['t'] ?? '')) ? 'ja' : 'nee') . ' tlen=' . strlen((string) ($_GET['t'] ?? '')) . ' verwacht=' . ($order ? substr(dtw_rv_token($order), 0, 4) : '-')));
+        header('X-DTW-Debug: order=' . ($order ? get_class($order) . ':' . $order->get_id() : 'geen') . ' mail=' . ($order ? strlen($order->get_billing_email()) : '-') . ' t_ok=' . ($order && hash_equals(dtw_rv_token($order), (string) wp_unslash($_GET['t'] ?? '')) ? 'ja' : 'nee') . ' verwacht=' . ($order ? substr(dtw_rv_token($order), 0, 4) : '-') . ' kreeg=' . substr((string) ($_GET['t'] ?? ''), 0, 4) . ' user=' . get_current_user_id());
     }
     if ($order && !empty($_GET['t']) && hash_equals(dtw_rv_token($order), (string) wp_unslash($_GET['t']))) {
         dtw_rv_log(array('order' => $order->get_id(), 'uitkomst' => 'klik ' . $doel));
