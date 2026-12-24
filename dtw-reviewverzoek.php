@@ -3,7 +3,7 @@
  * Plugin Name: DTW Reviewverzoek (mu)
  * Description: Stuurt 7 dagen nadat een bestelling op Voltooid is gezet één mail met het verzoek om een review op Google (knop) of Trustpilot (link). Tekst: Sanne, B1 (seo/B1_reviewverzoek-mail-en-whatsapp.md). Iedereen met een voltooide bestelling krijgt hetzelfde verzoek: geen selectie op tevredenheid, geen beloning (EU-regels, ACM). Eén keer per bestelling, met een afmeldlink. Bestellingen ouder dan 60 dagen krijgen niets (eerdere kopers gaan via de communicatie-agent, B3). Op productie pas actief met het bestand dtw-reviewverzoek.flag in mu-plugins.
  * Author: Daan (web-dev-agent)
- * Version: 0.3.1
+ * Version: 0.3.2
  *
  * Besluit eigenaar 13-12-2026: hij zet een bestelling op Voltooid op de dag van bezorging. Impactlijst MM 13-12, punt 4.
  * Voorbeeld bekijken (beheerders): GET /wp-json/dtw/v1/reviewverzoek?order=<id>   Logboek: GET /wp-json/dtw/v1/reviewverzoek-log
@@ -190,9 +190,6 @@ add_action('wp_loaded', function () {
         return;
     }
     $order = !empty($_GET['o']) ? wc_get_order((int) $_GET['o']) : null;
-    if (strpos((string) wp_parse_url(home_url(), PHP_URL_HOST), 'staging.') === 0) { /* TIJDELIJK */
-        header('X-DTW-Debug: order=' . ($order ? get_class($order) . ':' . $order->get_id() : 'geen') . ' mail=' . ($order ? strlen($order->get_billing_email()) : '-') . ' t_ok=' . ($order && hash_equals(dtw_rv_token($order), (string) wp_unslash($_GET['t'] ?? '')) ? 'ja' : 'nee') . ' verwacht=' . ($order ? substr(dtw_rv_token($order), 0, 4) : '-') . ' kreeg=' . substr((string) ($_GET['t'] ?? ''), 0, 4) . ' user=' . get_current_user_id());
-    }
     if ($order && !empty($_GET['t']) && hash_equals(dtw_rv_token($order), (string) wp_unslash($_GET['t']))) {
         dtw_rv_log(array('order' => $order->get_id(), 'uitkomst' => 'klik ' . $doel));
     }
