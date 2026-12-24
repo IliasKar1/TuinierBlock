@@ -3,7 +3,7 @@
  * Plugin Name: DTW Cookiebanner (mu)
  * Description: Eigen, lichte cookiebanner (opdracht MM 16-12-2026 09:50, besluit Ilias). Weigeren en accepteren zijn even groot en staan naast elkaar. Zonder toestemming laadt de Meta-pixel niet (de wachtrij van fbq blijft lokaal, fbevents.js wordt niet opgehaald) en wachten Google Analytics en Google Ads in de Pixel Manager (expliciete toestemming + Google Consent Mode v2, hier afgedwongen via een filter op de instellingen). Ook de servermeting naar Meta (Conversions API van Facebook for WooCommerce en Meta pixel for WordPress) en de _fbp/_fbc-cookies die die plugins vanaf de server zetten, wachten op een ja. Google krijgt zonder ja alleen pings zonder cookies (Consent Mode). De noodzakelijke cookies van de winkel blijven werken. Keuze in cookie dtw_cookiekeuze (ja/nee, 12 maanden); opnieuw kiezen via de link "Cookie-instellingen" onderaan elke pagina. Op productie pas met het bestand dtw-cookiebanner.flag in mu-plugins.
  * Author: Daan (web-dev-agent)
- * Version: 0.4.2
+ * Version: 0.4.3
  *
  * Uitzetten: dit bestand of de flag verwijderen. De instellingen van de Pixel Manager zelf zijn niet aangeraakt.
  * Testsite: ?dtw_fbtest=1 zet een nep-pixel (id 000000000000001) op de pagina om het tegenhouden van Meta te testen.
@@ -148,9 +148,6 @@ function dtw_cb_tb_weiger_na($order_id) {
     if ($order->get_meta('_dtw_cookiekeuze') === '' && $zelf) {
         $order->update_meta_data('_dtw_cookiekeuze', dtw_cb_toestemming() ? 'ja' : 'nee');
         $order->save_meta_data();
-    }
-    if (dtw_cb_testsite()) {
-        $order->add_order_note('dtw-test: ' . current_action() . ' | keuze ' . ($order->get_meta('_dtw_cookiekeuze') ?: '-') . ' | tb ' . $order->get_meta('_tb_user_data_consent'));
     }
     if (dtw_cb_tb_weiger($order)) {
         $order->save_meta_data();
@@ -361,14 +358,26 @@ add_action('wp_footer', function () {
     }catch(e){}
   }
   /* Bronvermelding van WooCommerce (sbjs_-cookies): pas na een ja (Sanne OPEN 7, 24-12). */
+  /* WooCommerce 9.8 werkt de verborgen velden niet bij als de meting pas na het laden aangaat (eigen eigenschap 'values'
+     op het element verdringt de setter). Daarom zelf vullen: na de ja, na het bijwerken van de kassa en vlak voor het versturen. */
+  function wcVul(){
+    var a=w.wc_order_attribution;
+    if(!a||!a.getAttributionData||!a.params||!a.params.allowTracking)return;
+    var data=a.getAttributionData();
+    Array.prototype.forEach.call(d.querySelectorAll('wc-order-attribution-inputs'),function(el){
+      try{if(Object.prototype.hasOwnProperty.call(el,'values')){delete el.values;}el.values=data;}catch(e){}
+    });
+  }
   function wcBron(ja){
     var n=0;
     (function poging(){
       var a=w.wc_order_attribution;
-      if(a&&a.setOrderTracking){try{a.setOrderTracking(!!ja);}catch(e){}return;}
+      if(a&&a.setOrderTracking){try{a.setOrderTracking(!!ja);if(ja)wcVul();}catch(e){}return;}
       if(n++<60)setTimeout(poging,250);
     })();
   }
+  d.addEventListener('submit',function(e){if(C.marketing&&e.target&&e.target.matches&&e.target.matches('form.checkout'))wcVul();},true);
+  if(w.jQuery){w.jQuery(d.body).on('updated_checkout',function(){if(C.marketing)wcVul();});}
   function kies(k){
     tel(k);
     var oud=C.keuze;
