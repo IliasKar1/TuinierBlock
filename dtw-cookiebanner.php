@@ -3,7 +3,7 @@
  * Plugin Name: DTW Cookiebanner (mu)
  * Description: Eigen, lichte cookiebanner (opdracht MM 16-12-2026 09:50, besluit Ilias). Weigeren en accepteren zijn even groot en staan naast elkaar. Zonder toestemming laadt de Meta-pixel niet (de wachtrij van fbq blijft lokaal, fbevents.js wordt niet opgehaald) en wachten Google Analytics en Google Ads in de Pixel Manager (expliciete toestemming + Google Consent Mode v2, hier afgedwongen via een filter op de instellingen). Ook de servermeting naar Meta (Conversions API van Facebook for WooCommerce en Meta pixel for WordPress) en de _fbp/_fbc-cookies die die plugins vanaf de server zetten, wachten op een ja. Google krijgt zonder ja alleen pings zonder cookies (Consent Mode). De noodzakelijke cookies van de winkel blijven werken. Keuze in cookie dtw_cookiekeuze (ja/nee, 12 maanden); opnieuw kiezen via de link "Cookie-instellingen" onderaan elke pagina. Op productie pas met het bestand dtw-cookiebanner.flag in mu-plugins.
  * Author: Daan (web-dev-agent)
- * Version: 0.4.1
+ * Version: 0.4.2
  *
  * Uitzetten: dit bestand of de flag verwijderen. De instellingen van de Pixel Manager zelf zijn niet aangeraakt.
  * Testsite: ?dtw_fbtest=1 zet een nep-pixel (id 000000000000001) op de pagina om het tegenhouden van Meta te testen.
@@ -140,7 +140,19 @@ function dtw_cb_tb_weiger_na($order_id) {
         return;
     }
     $order = wc_get_order(is_object($order_id) ? $order_id->get_id() : $order_id);
-    if ($order && dtw_cb_tb_weiger($order)) {
+    if (!$order) {
+        return;
+    }
+    /* Keuze nog niet vastgelegd (bv. een afrekenpagina die de haak van WooCommerce overslaat): nu doen, maar alleen in een verzoek van de klant zelf. */
+    $zelf = (!is_admin() || wp_doing_ajax()) && !(defined('REST_REQUEST') && REST_REQUEST) && !wp_doing_cron();
+    if ($order->get_meta('_dtw_cookiekeuze') === '' && $zelf) {
+        $order->update_meta_data('_dtw_cookiekeuze', dtw_cb_toestemming() ? 'ja' : 'nee');
+        $order->save_meta_data();
+    }
+    if (dtw_cb_testsite()) {
+        $order->add_order_note('dtw-test: ' . current_action() . ' | keuze ' . ($order->get_meta('_dtw_cookiekeuze') ?: '-') . ' | tb ' . $order->get_meta('_tb_user_data_consent'));
+    }
+    if (dtw_cb_tb_weiger($order)) {
         $order->save_meta_data();
     }
 }
@@ -148,6 +160,7 @@ add_action('woocommerce_checkout_order_processed', 'dtw_cb_tb_weiger_na', 999);
 add_action('woocommerce_store_api_checkout_order_processed', 'dtw_cb_tb_weiger_na', 999);
 add_action('woocommerce_thankyou', 'dtw_cb_tb_weiger_na', 999);
 add_action('woocommerce_payment_complete', 'dtw_cb_tb_weiger_na', 999);
+add_action('woocommerce_new_order', 'dtw_cb_tb_weiger_na', 999);
 
 /** Pixel Manager: expliciete toestemming en Google Consent Mode v2 aan, zolang de banner aan staat. */
 add_filter('option_wgact_plugin_options', function ($opties) {
