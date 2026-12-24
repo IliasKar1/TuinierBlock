@@ -2,7 +2,7 @@
 /**
  * Plugin Name: DTW klantmails (u-vorm)
  * Description: Mail "bestelling voltooid" in de u-vorm met de tekst van Sanne (24-12-2026): onderwerp, kop, opening met controlelijst, opbouwblok voor de Ida 900 en Ida 3300 (film en handleiding) en een afsluiting met WhatsApp. Voettekst van alle mails met WhatsApp. Besluit eigenaar 18-12: klantmails in de u-vorm. Testsite altijd aan; productie alleen met het schakelbestand dtw-klantmails.flag.
- * Version: 0.1.1
+ * Version: 0.1.2
  * Author: Daan (web-dev)
  */
 
@@ -139,6 +139,17 @@ function dtw_kmail_afsluiting() {
 
 /* Merktekens vervangen in de opgemaakte mail. Ook bruikbaar voor het voorbeeld op de testsite. */
 function dtw_kmail_vul_in($html, $order) {
+    if ($order && strpos($html, '[[DTW_KMAIL_OPENING]]') === false) {
+        /* Valt de vertaalfilter niet, vervang dan de vertaalde standaardzin zelf. */
+        $zin = preg_quote(esc_html(__('We have finished processing your order.', 'woocommerce')), '#');
+        $html = preg_replace('#<p[^>]*>\s*' . $zin . '\s*</p>#u', '<p>[[DTW_KMAIL_OPENING]]</p>', $html, 1, $n);
+        if (!$n) {
+            $html = preg_replace('#<p[^>]*>\s*We zijn klaar met het verwerken van je bestelling\.?\s*</p>#u', '<p>[[DTW_KMAIL_OPENING]]</p>', $html, 1);
+        }
+        $voornaam = $order->get_billing_first_name();
+        $groet = preg_quote(esc_html(sprintf(__('Hi %s,', 'woocommerce'), $voornaam)), '#');
+        $html = preg_replace('#<p[^>]*>\s*' . $groet . '\s*</p>#u', '', $html, 1);
+    }
     if (strpos($html, '[[DTW_KMAIL_') === false) {
         return $html;
     }
