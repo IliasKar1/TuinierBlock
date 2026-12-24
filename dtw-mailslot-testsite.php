@@ -71,7 +71,7 @@ add_action('rest_api_init', function () {
             $m->placeholders['{order_date}']   = wc_format_datetime($order->get_date_created());
             $m->placeholders['{order_number}'] = $order->get_order_number();
             return array('onderwerp' => $m->get_subject(), 'kop' => $m->get_heading(), 'aan' => $m->is_enabled(),
-                         'html' => $m->style_inline($m->get_content()));
+                         'html' => apply_filters('woocommerce_mail_content', $m->style_inline($m->get_content())));
         },
     ));
 });
