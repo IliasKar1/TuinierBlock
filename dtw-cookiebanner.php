@@ -3,7 +3,7 @@
  * Plugin Name: DTW Cookiebanner (mu)
  * Description: Eigen, lichte cookiebanner (opdracht MM 16-12-2026 09:50, besluit Ilias). Weigeren en accepteren zijn even groot en staan naast elkaar. Zonder toestemming laadt de Meta-pixel niet (de wachtrij van fbq blijft lokaal, fbevents.js wordt niet opgehaald) en wachten Google Analytics en Google Ads in de Pixel Manager (expliciete toestemming + Google Consent Mode v2, hier afgedwongen via een filter op de instellingen). Ook de servermeting naar Meta (Conversions API van Facebook for WooCommerce en Meta pixel for WordPress) en de _fbp/_fbc-cookies die die plugins vanaf de server zetten, wachten op een ja. Google krijgt zonder ja alleen pings zonder cookies (Consent Mode). De noodzakelijke cookies van de winkel blijven werken. Keuze in cookie dtw_cookiekeuze (ja/nee, 12 maanden); opnieuw kiezen via de link "Cookie-instellingen" onderaan elke pagina. Op productie pas met het bestand dtw-cookiebanner.flag in mu-plugins.
  * Author: Daan (web-dev-agent)
- * Version: 0.4.4
+ * Version: 0.4.5
  *
  * Uitzetten: dit bestand of de flag verwijderen. De instellingen van de Pixel Manager zelf zijn niet aangeraakt.
  * Testsite: ?dtw_fbtest=1 zet een nep-pixel (id 000000000000001) op de pagina om het tegenhouden van Meta te testen.
@@ -30,6 +30,21 @@ function dtw_cb_testsite() {
 function dtw_cb_geavanceerd() {
     return dtw_cb_testsite() || file_exists(WPMU_PLUGIN_DIR . '/dtw-consent-geavanceerd.flag');
 }
+
+/**
+ * FunnelKit-herkomstcookies (wffn_flt, wffn_timezone, wffn_is_mobile, wffn_browser, wffn_fbclid, wffn_gclid, wffn_referrer, wffn_fl_url)
+ * uit: het script wfco-utm-tracking niet laden en bestaande cookies wissen. Het bronnenrapport van FunnelKit was leeg (nov-dec),
+ * dus er gaat niets verloren. Voorstel 27-12; testsite altijd, productie pas met dtw-funnelkit-stil.flag.
+ */
+function dtw_cb_fk_uit() {
+    return dtw_cb_testsite() || file_exists(WPMU_PLUGIN_DIR . '/dtw-funnelkit-stil.flag');
+}
+function dtw_cb_fk_script_weg() {
+    if (is_admin() || !dtw_cb_fk_uit()) { return; }
+    wp_dequeue_script('wfco-utm-tracking');
+}
+add_action('wp_enqueue_scripts', 'dtw_cb_fk_script_weg', 999);
+add_action('wp_print_footer_scripts', 'dtw_cb_fk_script_weg', 1);
 
 /** Heeft de bezoeker op Accepteren geklikt? Gelezen uit de cookie van de banner, dus ook bij AJAX-verzoeken. */
 function dtw_cb_toestemming() {
@@ -201,6 +216,10 @@ add_action('wp_head', function () {
   var m=d.cookie.match(/(?:^|;\s*)dtw_cookiekeuze=(ja|nee)/);
   var k=m?m[1]:null;
   w.dtwCookie={keuze:k,marketing:k==='ja',fbWacht:false};
+<?php if (dtw_cb_fk_uit()) : ?>
+  /* FunnelKit-herkomstcookies wissen (script staat uit). */
+  (function(){var h=location.hostname.replace(/^www\./,'');['flt','timezone','is_mobile','browser','fbclid','gclid','referrer','fl_url'].forEach(function(n){if(d.cookie.indexOf('wffn_'+n+'=')>-1){['', '; domain=.'+h, '; domain='+h].forEach(function(dm){d.cookie='wffn_'+n+'=; Max-Age=0; path=/'+dm;});}});})();
+<?php endif; ?>
 <?php if (dtw_cb_geavanceerd()) : ?>
   /* Consent Mode v2, geavanceerd: dit staat vóór elke Google-tag. Zonder ja alles op denied. */
   w.dataLayer=w.dataLayer||[];
