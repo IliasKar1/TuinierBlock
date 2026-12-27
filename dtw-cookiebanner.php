@@ -3,7 +3,7 @@
  * Plugin Name: DTW Cookiebanner (mu)
  * Description: Eigen, lichte cookiebanner (opdracht MM 16-12-2026 09:50, besluit Ilias). Weigeren en accepteren zijn even groot en staan naast elkaar. Zonder toestemming laadt de Meta-pixel niet (de wachtrij van fbq blijft lokaal, fbevents.js wordt niet opgehaald) en wachten Google Analytics en Google Ads in de Pixel Manager (expliciete toestemming + Google Consent Mode v2, hier afgedwongen via een filter op de instellingen). Ook de servermeting naar Meta (Conversions API van Facebook for WooCommerce en Meta pixel for WordPress) en de _fbp/_fbc-cookies die die plugins vanaf de server zetten, wachten op een ja. Google krijgt zonder ja alleen pings zonder cookies (Consent Mode). De noodzakelijke cookies van de winkel blijven werken. Keuze in cookie dtw_cookiekeuze (ja/nee, 12 maanden); opnieuw kiezen via de link "Cookie-instellingen" onderaan elke pagina. Op productie pas met het bestand dtw-cookiebanner.flag in mu-plugins.
  * Author: Daan (web-dev-agent)
- * Version: 0.4.3
+ * Version: 0.4.4
  *
  * Uitzetten: dit bestand of de flag verwijderen. De instellingen van de Pixel Manager zelf zijn niet aangeraakt.
  * Testsite: ?dtw_fbtest=1 zet een nep-pixel (id 000000000000001) op de pagina om het tegenhouden van Meta te testen.
@@ -207,7 +207,7 @@ add_action('wp_head', function () {
   w.gtag=w.gtag||function(){w.dataLayer.push(arguments);};
   var st=(k==='ja')?'granted':'denied';
   w.gtag('consent','default',{ad_storage:st,analytics_storage:st,ad_user_data:st,ad_personalization:st,functionality_storage:'granted',security_storage:'granted',wait_for_update:500});
-  if(k!=='ja'){w.gtag('set','ads_data_redaction',true);w.gtag('set','url_passthrough',true);}
+  if(k!=='ja'){w.gtag('set','url_passthrough',true);} /* ads_data_redaction niet forceren: besluit Ilias 27-12 'nee' */
   /* De Pixel Manager staat zonder expliciete stand standaard op 'alles mag'. Zet zijn opgeslagen keuze vóór hij laadt gelijk aan onze banner. */
   try{
     var ja=(k==='ja'),pk='_pmw_persistent_data',pd=JSON.parse(w.localStorage.getItem(pk)||'{}')||{};
@@ -313,7 +313,7 @@ add_action('wp_footer', function () {
     ?>
 <div id="dtw-cookie" role="dialog" aria-modal="false" aria-labelledby="dtw-c-titel" aria-describedby="dtw-c-tekst">
   <p class="dtw-c-titel" id="dtw-c-titel">Mogen we meten met cookies?</p>
-  <p id="dtw-c-tekst">Met je toestemming plaatsen Google, Meta en TrackBee cookies. Zo zien we wat werkt op onze site en verbeteren we onze advertenties. Zonder toestemming komen die cookies er niet, en krijgt alleen Google meldingen zonder cookies over je bezoek en je bestelling. De winkel werkt gewoon. <a href="<?php echo $privacy; ?>">Meer weten</a></p>
+  <p id="dtw-c-tekst">Met je toestemming plaatsen Google, Meta en TrackBee cookies. Zo zien we wat werkt op onze site en verbeteren we onze advertenties. Zonder toestemming komen die cookies er niet, en krijgt alleen Google meldingen zonder cookies over je bezoek. De winkel werkt gewoon. <a href="<?php echo $privacy; ?>">Meer weten</a></p>
   <div class="dtw-c-knoppen">
     <button type="button" data-dtw-keuze="nee">Weigeren</button>
     <button type="button" data-dtw-keuze="ja">Accepteren</button>
