@@ -3,7 +3,7 @@
  * Plugin Name: DTW Funderingsframe-naam (mu)
  * Description: Toont in de winkelwagen, de kassa, de bestelling en de bevestigingsmail "Funderingsframe: ..." in plaats van "Fundering: Exclusief/Inclusief fundering". Alleen de weergave verandert; de varianten, waarden, prijzen en de productfeed blijven gelijk. Op productie pas actief als het bestand dtw-fundering-naam.flag in mu-plugins staat.
  * Author: Daan (web-dev-agent)
- * Version: 0.1.1
+ * Version: 0.1.0
  *
  * Namen: Sanne (copywriter) 23-11-2026; opdracht marketing-manager 28-11 (prioriteit 3), deadline 30-11.
  *   Frame zit in de doos (Hera, Apollo, Olymp, Planet, Playa, Sirius, Triton) + exclusief  -> inbegrepen
@@ -107,23 +107,3 @@ add_filter('woocommerce_order_item_get_formatted_meta_data', function ($formatte
     }
     return $formatted;
 }, 20, 2);
-
-/**
- * Maatlijst van Fundering tuinkas (pa_groote) oplopend, volgens de termvolgorde 1..16 (opdracht MM 24-12 punt 6).
- * Deze WooCommerce sorteert de keuzelijst niet op de termvolgorde; daarom hier zelf op de termmeta "order".
- */
-add_filter('woocommerce_get_product_terms', function ($terms, $product_id, $taxonomy, $args) {
-    if ($taxonomy !== 'pa_groote' || !dtw_fn_aan() || !is_array($terms) || count($terms) < 2) {
-        return $terms;
-    }
-    $sleutel = function ($t) {
-        $id = is_object($t) ? (int) $t->term_id : (int) $t;
-        return $id ? (int) get_term_meta($id, 'order', true) : 0;
-    };
-    if (!is_object(reset($terms)) && !is_numeric(reset($terms))) {
-        return $terms; // namen of slugs: niets aan doen
-    }
-    usort($terms, function ($a, $b) use ($sleutel) { return $sleutel($a) <=> $sleutel($b); });
-    return $terms;
-}, 20, 4);
-
