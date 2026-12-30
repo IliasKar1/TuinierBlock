@@ -3,7 +3,10 @@
  * Plugin Name: DTW Meta-signalen (mu)
  * Description: Twee metingen voor Meta, via de browser (pixel) en via de server (Conversions API) met hetzelfde event-id, zodat Meta ze niet dubbel telt. (1) Contact bij een klik op een WhatsApp-knop: de offerteknop op de landings en de zwevende knop. (2) EchtBezoek op productpagina's en landings, na 60 seconden zichtbaar op de pagina en minstens 50% gescrold, één keer per paginabezoek. Het bestaande event "Click to Chat by HoliThemes" blijft ongemoeid. Op productie pas actief als het bestand dtw-meta-signalen.flag in mu-plugins staat.
  * Author: Daan (web-dev-agent)
- * Version: 0.1.5
+ * Version: 0.1.6
+ *
+ * 0.1.6 (30-12-2026, ja Ilias): op de landings bij het laden ook ViewContent (Meta, productgroep = hoofdproduct, alleen na Accepteren)
+ * en view_item (GA4, via gtag van de Pixel Manager, item_id = post-id hoofdproduct). Landings sturen /product/... door, dus daar vuurde geen van beide.
  *
  * Besluit eigenaar 28-11-2026 00:12 ("Ja nu bouwen"), opdracht marketing-manager 27-11 23:56.
  * Instellingen staan bovenaan (DTW_MS_*). Uitzetten: het bestand dtw-meta-signalen.flag verwijderen (productie), of dit bestand verwijderen of hernoemen.
@@ -17,7 +20,7 @@ const DTW_MS_PIXEL       = '297242519876535';
 const DTW_MS_SECONDEN    = 60;   // zichtbaar op de pagina
 const DTW_MS_SCROLL      = 50;   // procent van de pagina gescrold
 const DTW_MS_MAX_PER_IP  = 30;   // server-events per bezoeker per 10 minuten
-const DTW_MS_EVENTS      = array('Contact', 'EchtBezoek');
+const DTW_MS_EVENTS      = array('Contact', 'EchtBezoek', 'ViewContent');
 
 /** Testsite: altijd aan. Productie: pas met het bestand dtw-meta-signalen.flag. */
 function dtw_ms_aan() {
@@ -69,6 +72,29 @@ function dtw_ms_log($regel) {
     update_option('dtw_meta_log', array_slice($log, 0, 40), false);
 }
 
+/* Landing: het hoofdproduct uit de bestelknop (id="twb-cta" data-c="a2c=<id>..."), met naam, merk, categorie en vanaf-prijs. */
+function dtw_ms_landing_product($post_id) {
+    $c = (string) get_post_field('post_content', $post_id);
+    if ($c === '' || !preg_match('/id="twb-cta"[^>]*?data-c="a2c=(\d+)/', $c, $m)) {
+        return null;
+    }
+    $p = function_exists('wc_get_product') ? wc_get_product((int) $m[1]) : null;
+    if (!$p || $p->get_status() !== 'publish') {
+        return null;
+    }
+    $prijs = $p->is_type('variable') ? (float) $p->get_variation_price('min', true) : (float) wc_get_price_to_display($p);
+    $merk  = wp_get_post_terms($p->get_id(), 'product_brand', array('fields' => 'names'));
+    $merk  = (!is_wp_error($merk) && $merk) ? (string) $merk[0] : ((string) $p->get_meta('fb_brand') ?: 'Vitavia');
+    $cat   = wp_get_post_terms($p->get_id(), 'product_cat', array('fields' => 'names'));
+    return array(
+        'id'    => (string) $p->get_id(),
+        'naam'  => wp_strip_all_tags($p->get_name()),
+        'merk'  => $merk,
+        'cat'   => (!is_wp_error($cat) && $cat) ? (string) $cat[0] : '',
+        'prijs' => round($prijs, 2),
+    );
+}
+
 /* ---------- Browserkant ---------- */
 
 add_action('wp_footer', function () {
@@ -84,6 +110,7 @@ add_action('wp_footer', function () {
         'product' => ($soort === 'product') ? (string) get_the_ID() : '',
         'ptype'   => ($soort === 'product' && function_exists('wc_get_product') && ($p = wc_get_product(get_the_ID())) && $p->is_type('variable')) ? 'product_group' : 'product',
         'test'    => strpos((string) wp_parse_url(home_url(), PHP_URL_HOST), 'staging.') === 0 && get_option('dtw_meta_test_code', '') !== '',
+        'landing' => ($soort === 'pagina') ? dtw_ms_landing_product((int) get_the_ID()) : null,
     );
     ?>
 <script id="dtw-meta-signalen" data-cfasync="false">
@@ -155,8 +182,33 @@ add_action('wp_footer', function () {
     meld('Contact', { knop: zwevend && !waLink ? 'zwevend' : 'offerte' }, true);
   }, true);
 
-  /* 2. EchtBezoek: productpagina of landing, 60 s zichtbaar en minstens 50% gescrold. */
   var isLanding = !!document.querySelector('[id^="twb-"]');
+
+  /* 1b. Productbekijking op een landing (0.1.6): GA4 view_item en Meta ViewContent, één keer per paginabezoek. */
+  if (isLanding && C.landing && C.landing.id) {
+    var L = C.landing;
+    (function ga4(poging) {
+      if (typeof window.gtag === 'function') {
+        try {
+          window.gtag('event', 'view_item', { currency: 'EUR', value: L.prijs, items: [{ item_id: L.id, item_name: L.naam, item_brand: L.merk, item_category: L.cat, price: L.prijs, quantity: 1 }] });
+        } catch (e) {}
+        return;
+      }
+      if (poging < 20) setTimeout(function () { ga4(poging + 1); }, 500);
+    })(0);
+    /* Meta pas na Accepteren; wie later op Accepteren klikt (binnen 2 minuten) telt alsnog mee. */
+    (function meta(poging) {
+      if (mag()) {
+        var d = { content_ids: [L.id], content_type: 'product_group', content_name: L.naam, value: L.prijs, currency: 'EUR' }, eid = id();
+        viaPixel('ViewContent', d, eid, true);
+        viaServer('ViewContent', d, eid);
+        return;
+      }
+      if (poging < 120) setTimeout(function () { meta(poging + 1); }, 1000);
+    })(0);
+  }
+
+  /* 2. EchtBezoek: productpagina of landing, 60 s zichtbaar en minstens 50% gescrold. */
   if (C.soort !== 'product' && !isLanding) return;
   var soort = C.soort === 'product' ? 'product' : 'landing';
   var tijd = 0, diepte = 0, klaar = false, start = document.visibilityState === 'visible' ? Date.now() : 0;
@@ -258,7 +310,7 @@ function dtw_ms_ontvang(WP_REST_Request $req) {
 
     // Alleen platte, korte waarden doorgeven.
     $custom = array();
-    foreach (array('content_name', 'content_type', 'knop', 'pagina', 'seconden', 'scroll_procent') as $k) {
+    foreach (array('content_name', 'content_type', 'knop', 'pagina', 'seconden', 'scroll_procent', 'value', 'currency') as $k) {
         if (isset($data[$k]) && is_scalar($data[$k])) {
             $custom[$k] = is_numeric($data[$k]) ? $data[$k] + 0 : substr(sanitize_text_field((string) $data[$k]), 0, 200);
         }
