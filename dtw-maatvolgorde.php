@@ -35,6 +35,13 @@ function dtw_mv_teller($terms, $product_id, $taxonomy, $args) {
     return $terms;
 }
 add_filter('woocommerce_get_product_terms', 'dtw_mv_teller', 1, 4);
+function dtw_mv_na($terms, $product_id, $taxonomy, $args) {
+    if ($taxonomy === 'pa_groote' && is_array($terms) && strpos((string) wp_parse_url(home_url(), PHP_URL_HOST), 'staging.') === 0) {
+        $GLOBALS['dtw_mv_n'][] = 'NA:' . implode(',', array_map(function ($t) { return is_object($t) ? $t->slug . '=' . get_term_meta($t->term_id, 'order', true) : (string) $t; }, array_slice($terms, 0, 4)));
+    }
+    return $terms;
+}
+add_filter('woocommerce_get_product_terms', 'dtw_mv_na', 9999, 4);
 add_action('wp_footer', function () {
     if (strpos((string) wp_parse_url(home_url(), PHP_URL_HOST), 'staging.') === 0) {
         echo "\n<!-- dtw-maatvolgorde: " . esc_html(implode(' ', isset($GLOBALS['dtw_mv_n']) ? $GLOBALS['dtw_mv_n'] : array('geen'))) . " -->\n";
