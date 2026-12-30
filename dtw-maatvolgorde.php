@@ -26,3 +26,17 @@ function dtw_mv_sorteer($terms, $product_id, $taxonomy, $args) {
     return $terms;
 }
 add_filter('woocommerce_get_product_terms', 'dtw_mv_sorteer', 20, 4);
+
+/* Tijdelijk (testsite): telt de aanroepen, zichtbaar als html-commentaar onderaan de pagina. */
+function dtw_mv_teller($terms, $product_id, $taxonomy, $args) {
+    if (strpos((string) wp_parse_url(home_url(), PHP_URL_HOST), 'staging.') === 0) {
+        $GLOBALS['dtw_mv_n'][] = $taxonomy . ':' . (is_array($terms) ? count($terms) : '-');
+    }
+    return $terms;
+}
+add_filter('woocommerce_get_product_terms', 'dtw_mv_teller', 1, 4);
+add_action('wp_footer', function () {
+    if (strpos((string) wp_parse_url(home_url(), PHP_URL_HOST), 'staging.') === 0) {
+        echo "\n<!-- dtw-maatvolgorde: " . esc_html(implode(' ', isset($GLOBALS['dtw_mv_n']) ? $GLOBALS['dtw_mv_n'] : array('geen'))) . " -->\n";
+    }
+}, 999);
