@@ -3,7 +3,7 @@
  * Plugin Name: DTW doorlichting ronde 1 (mu)
  * Description: Punten uit de site-doorlichting van 30-12 (werklijst MM, ronde 1): alleen de betaallogo's die we echt aanbieden (B1), leesbaar actief tabje op productpagina's (B4), WhatsApp-knop niet over de bestelknop (B7), en bij afrekenen de teksten van Sanne (T4: blogarchief zonder "#1 tuinwinkel" en zonder tuinwinkel.nl; T7, T8, T9: bankoverschrijving, iDEAL en Bancontact in de je-vorm, "kortingscode" in plaats van "waardebon" en geen Engelse regel). Ja van Ilias 31-12 voor de testsite. Testsite: altijd aan. Productie: pas met het bestand dtw-doorlichting.flag in mu-plugins.
  * Author: Daan (web-dev-agent)
- * Version: 0.1.3
+ * Version: 0.1.4
  */
 defined('ABSPATH') || exit;
 
@@ -122,9 +122,10 @@ function dtw_dl_stijl() {
     ?>
 <style id="dtw-doorlichting">
 /* B4: actief tabje op productpagina's was donkergroen op zwart */
-.product-tabs.nav-pills > li.active > a,
-.product-tabs.nav-pills > li.active > a:hover { background-color:#1F3D2B !important; color:#F4EFE2 !important; }
-.product-tabs.nav-pills > li > a { color:#1F3D2B; }
+/* dtw-rebrand zet de tekst van een actief tabje (#main .tabs > li.active > a) met !important op bosgroen; daarom #main ervoor */
+#main .product-tabs.nav-pills > li.active > a,
+#main .product-tabs.nav-pills > li.active > a:hover { background-color:#1F3D2B !important; color:#F4EFE2 !important; }
+#main .product-tabs.nav-pills > li > a { color:#1F3D2B; }
 /* B7: WhatsApp-knop boven de vaste koopbalk van de landings zolang die in beeld is */
 .ht-ctc-chat { transition: bottom .25s ease; }
 body:has(.twb-stickybar.is-visible) .ht-ctc-chat { bottom: 92px !important; }
