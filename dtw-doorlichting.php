@@ -1,9 +1,9 @@
 <?php
 /**
  * Plugin Name: DTW doorlichting ronde 1 (mu)
- * Description: Punten uit de site-doorlichting van 30-12 (werklijst MM, ronde 1): alleen de betaallogo's die we echt aanbieden (B1), leesbaar actief tabje op productpagina's (B4), WhatsApp-knop niet over de bestelknop (B7), en bij afrekenen de teksten van Sanne (T7, T8, T9: bankoverschrijving, iDEAL en Bancontact in de je-vorm, "kortingscode" in plaats van "waardebon" en geen Engelse regel). Ja van Ilias 31-12 voor de testsite. Testsite: altijd aan. Productie: pas met het bestand dtw-doorlichting.flag in mu-plugins.
+ * Description: Punten uit de site-doorlichting van 30-12 (werklijst MM, ronde 1): alleen de betaallogo's die we echt aanbieden (B1), leesbaar actief tabje op productpagina's (B4), WhatsApp-knop niet over de bestelknop (B7), en bij afrekenen de teksten van Sanne (T4: blogarchief zonder "#1 tuinwinkel" en zonder tuinwinkel.nl; T7, T8, T9: bankoverschrijving, iDEAL en Bancontact in de je-vorm, "kortingscode" in plaats van "waardebon" en geen Engelse regel). Ja van Ilias 31-12 voor de testsite. Testsite: altijd aan. Productie: pas met het bestand dtw-doorlichting.flag in mu-plugins.
  * Author: Daan (web-dev-agent)
- * Version: 0.1.0
+ * Version: 0.1.1
  */
 defined('ABSPATH') || exit;
 
@@ -89,3 +89,25 @@ body:has(.twb-stickybar.is-visible) .ht-ctc-chat { bottom: 92px !important; }
     <?php
 }
 add_action('wp_head', 'dtw_dl_stijl', 99);
+
+/* T4: blogarchief /category/blog/ (teksten Sanne, nr. 4). Yoast had "#1 tuinwinkel" en de naam van een andere site. */
+function dtw_dl_is_blogarchief() {
+    return dtw_dl_aan() && !is_admin() && is_category('blog');
+}
+function dtw_dl_blog_titel($titel) {
+    return dtw_dl_is_blogarchief() ? 'Blog: tuinkassen kiezen, plaatsen en gebruiken | deTuinierwinkel' : $titel;
+}
+function dtw_dl_blog_desc($tekst) {
+    return dtw_dl_is_blogarchief() ? 'Gidsen over het kiezen, plaatsen en gebruiken van een tuinkas: de maat, glas of kanaalplaat, de fundering, de vergunning en kweken op je balkon.' : $tekst;
+}
+foreach (array('wpseo_title', 'wpseo_opengraph_title', 'wpseo_twitter_title') as $dtw_dl_f) {
+    add_filter($dtw_dl_f, 'dtw_dl_blog_titel', 120);
+}
+foreach (array('wpseo_metadesc', 'wpseo_opengraph_desc', 'wpseo_twitter_description') as $dtw_dl_f) {
+    add_filter($dtw_dl_f, 'dtw_dl_blog_desc', 120);
+}
+unset($dtw_dl_f);
+function dtw_dl_blog_h1($titel) {
+    return dtw_dl_is_blogarchief() ? 'Blog' : $titel;
+}
+add_filter('get_the_archive_title', 'dtw_dl_blog_h1', 99);
