@@ -3,7 +3,7 @@
  * Plugin Name: DTW doorlichting ronde 1 (mu)
  * Description: Punten uit de site-doorlichting van 30-12 (werklijst MM, ronde 1): alleen de betaallogo's die we echt aanbieden (B1), leesbaar actief tabje op productpagina's (B4), WhatsApp-knop niet over de bestelknop (B7), en bij afrekenen de teksten van Sanne (T4: blogarchief zonder "#1 tuinwinkel" en zonder tuinwinkel.nl; T7, T8, T9: bankoverschrijving, iDEAL en Bancontact in de je-vorm, "kortingscode" in plaats van "waardebon" en geen Engelse regel). Ja van Ilias 31-12 voor de testsite. Testsite: altijd aan. Productie: pas met het bestand dtw-doorlichting.flag in mu-plugins.
  * Author: Daan (web-dev-agent)
- * Version: 0.1.4
+ * Version: 0.1.5
  */
 defined('ABSPATH') || exit;
 
@@ -172,3 +172,12 @@ function dtw_dl_blog_naam($naam) {
     return dtw_dl_is_blogarchief() ? 'Blog' : $naam;
 }
 add_filter('single_cat_title', 'dtw_dl_blog_naam', 99);
+/* Yoast zet de oude titel en omschrijving ook in het schema (CollectionPage). */
+function dtw_dl_blog_schema($data) {
+    if (dtw_dl_is_blogarchief() && is_array($data)) {
+        $data['name'] = dtw_dl_blog_titel('');
+        $data['description'] = dtw_dl_blog_desc('');
+    }
+    return $data;
+}
+add_filter('wpseo_schema_webpage', 'dtw_dl_blog_schema', 120);
