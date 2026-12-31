@@ -1,0 +1,91 @@
+<?php
+/**
+ * Plugin Name: DTW doorlichting ronde 1 (mu)
+ * Description: Punten uit de site-doorlichting van 30-12 (werklijst MM, ronde 1): alleen de betaallogo's die we echt aanbieden (B1), leesbaar actief tabje op productpagina's (B4), WhatsApp-knop niet over de bestelknop (B7), en bij afrekenen de teksten van Sanne (T7, T8, T9: bankoverschrijving, iDEAL en Bancontact in de je-vorm, "kortingscode" in plaats van "waardebon" en geen Engelse regel). Ja van Ilias 31-12 voor de testsite. Testsite: altijd aan. Productie: pas met het bestand dtw-doorlichting.flag in mu-plugins.
+ * Author: Daan (web-dev-agent)
+ * Version: 0.1.0
+ */
+defined('ABSPATH') || exit;
+
+function dtw_dl_aan() {
+    $host = isset($_SERVER['HTTP_HOST']) ? strtolower($_SERVER['HTTP_HOST']) : (string) wp_parse_url(get_option('siteurl'), PHP_URL_HOST);
+    return strpos($host, 'staging.') === 0 || file_exists(WPMU_PLUGIN_DIR . '/dtw-doorlichting.flag');
+}
+
+/* B1: Flatsome-betaallogo's (voettekst en productpagina): alleen iDEAL en Bancontact.
+   Overschrijving en betalen na ontvangst hebben geen logo; die staan als tekst bij het afrekenen. */
+function dtw_dl_betaallogos($iconen) {
+    if (!dtw_dl_aan() || is_admin()) {
+        return $iconen;
+    }
+    return array('ideal', 'bancontact');
+}
+add_filter('theme_mod_payment_icons', 'dtw_dl_betaallogos', 99);
+
+/* T7, T8: naam en uitleg van de betaalmethodes (teksten Sanne, BEVINDINGEN_tekst-en-feiten nr. 7 en 8). */
+function dtw_dl_betaalnaam($titel, $id = '') {
+    if (!dtw_dl_aan()) {
+        return $titel;
+    }
+    $namen = array(
+        'pay_gateway_ideal' => 'iDEAL',
+        'bacs'              => 'Bankoverschrijving',
+    );
+    return isset($namen[$id]) ? $namen[$id] : $titel;
+}
+add_filter('woocommerce_gateway_title', 'dtw_dl_betaalnaam', 99, 2);
+
+function dtw_dl_betaaluitleg($tekst, $id = '') {
+    if (!dtw_dl_aan()) {
+        return $tekst;
+    }
+    $uitleg = array(
+        'pay_gateway_ideal'      => 'Je betaalt veilig via de app of de website van je eigen bank.',
+        'pay_gateway_mistercash' => 'Je betaalt veilig met Bancontact. Daarvoor heb je een Belgische bankrekening nodig.',
+        'bacs'                   => 'Je maakt het bedrag zelf over op onze bankrekening. Gebruik je bestelnummer als betalingsreferentie.',
+    );
+    return isset($uitleg[$id]) ? $uitleg[$id] : $tekst;
+}
+add_filter('woocommerce_gateway_description', 'dtw_dl_betaaluitleg', 99, 2);
+
+/* T9: "waardebon" wordt "kortingscode" (zo heet het in de voorwaarden), en de Engelse regel wordt Nederlands. */
+function dtw_dl_teksten($vertaling, $tekst, $domein) {
+    if ($domein !== 'woocommerce' || !dtw_dl_aan()) {
+        return $vertaling;
+    }
+    static $kaart = array(
+        'If you have a coupon code, please apply it below.' => 'Vul je kortingscode hieronder in.',
+        'Have a coupon?'               => 'Heb je een kortingscode?',
+        'Click here to enter your code' => 'Klik hier om hem in te vullen',
+        'Apply coupon'                 => 'Code toepassen',
+        'Coupon code'                  => 'Kortingscode',
+        'Coupon:'                      => 'Kortingscode:',
+        'Coupon: %s'                   => 'Kortingscode: %s',
+    );
+    return isset($kaart[$tekst]) ? $kaart[$tekst] : $vertaling;
+}
+add_filter('gettext', 'dtw_dl_teksten', 99, 3);
+
+/* B4 en B7: opmaak. */
+function dtw_dl_stijl() {
+    if (!dtw_dl_aan()) {
+        return;
+    }
+    ?>
+<style id="dtw-doorlichting">
+/* B4: actief tabje op productpagina's was donkergroen op zwart */
+.product-tabs.nav-pills > li.active > a,
+.product-tabs.nav-pills > li.active > a:hover { background-color:#1F3D2B !important; color:#F4EFE2 !important; }
+.product-tabs.nav-pills > li > a { color:#1F3D2B; }
+/* B7: WhatsApp-knop boven de vaste koopbalk van de landings zolang die in beeld is */
+.ht-ctc-chat { transition: bottom .25s ease; }
+body:has(.twb-stickybar.is-visible) .ht-ctc-chat { bottom: 92px !important; }
+@media (max-width: 849px) {
+  body:has(.twb-stickybar.is-visible) .ht-ctc-chat { bottom: 120px !important; }
+  /* winkelwagen en afrekenen: de knop lag over "Plaats bestelling" */
+  body.woocommerce-cart .ht-ctc-chat, body.woocommerce-checkout .ht-ctc-chat { display: none !important; }
+}
+</style>
+    <?php
+}
+add_action('wp_head', 'dtw_dl_stijl', 99);
