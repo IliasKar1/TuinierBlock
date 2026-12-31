@@ -3,7 +3,7 @@
  * Plugin Name: DTW doorlichting ronde 1 (mu)
  * Description: Punten uit de site-doorlichting van 30-12 (werklijst MM, ronde 1): alleen de betaallogo's die we echt aanbieden (B1), leesbaar actief tabje op productpagina's (B4), WhatsApp-knop niet over de bestelknop (B7), en bij afrekenen de teksten van Sanne (T4: blogarchief zonder "#1 tuinwinkel" en zonder tuinwinkel.nl; T7, T8, T9: bankoverschrijving, iDEAL en Bancontact in de je-vorm, "kortingscode" in plaats van "waardebon" en geen Engelse regel). Ja van Ilias 31-12 voor de testsite. Testsite: altijd aan. Productie: pas met het bestand dtw-doorlichting.flag in mu-plugins.
  * Author: Daan (web-dev-agent)
- * Version: 0.1.2
+ * Version: 0.1.3
  */
 defined('ABSPATH') || exit;
 
@@ -36,6 +36,39 @@ function dtw_dl_betaallogos_shortcode($uit, $tag, $attr, $m) {
     return $html;
 }
 add_filter('pre_do_shortcode_tag', 'dtw_dl_betaallogos_shortcode', 10, 4);
+/* Het blok onder "In winkelwagen" op de productpagina heeft een vaste lijst van 10 logo's in het thema.
+   Rond dat stuk de uitvoer opvangen en alleen iDEAL en Bancontact laten staan (herkend aan hun eigen tekening). */
+function dtw_dl_logo_start() {
+    if (dtw_dl_aan()) {
+        ob_start();
+        $GLOBALS['dtw_dl_ob'] = true;
+    }
+}
+function dtw_dl_logo_eind() {
+    if (empty($GLOBALS['dtw_dl_ob'])) {
+        return;
+    }
+    $GLOBALS['dtw_dl_ob'] = false;
+    $html = ob_get_clean();
+    $houden = array('M50.355 15.931', 'M10.18 16.143h21.532');   // iDEAL, Bancontact
+    $gevonden = 0;
+    foreach ($houden as $teken) {
+        $gevonden += substr_count($html, $teken) ? 1 : 0;
+    }
+    if ($gevonden === count($houden)) {
+        $html = preg_replace_callback('#<div class="payment-icon">.*?</svg>\s*</div>#s', function ($m) use ($houden) {
+            foreach ($houden as $teken) {
+                if (strpos($m[0], $teken) !== false) {
+                    return $m[0];
+                }
+            }
+            return '';
+        }, $html);
+    }
+    echo $html;
+}
+add_action('woocommerce_single_product_summary', 'dtw_dl_logo_start', 29);
+add_action('woocommerce_single_product_summary', 'dtw_dl_logo_eind', 31);
 
 /* T7, T8: naam en uitleg van de betaalmethodes (teksten Sanne, BEVINDINGEN_tekst-en-feiten nr. 7 en 8). */
 function dtw_dl_betaalnaam($titel, $id = '') {
