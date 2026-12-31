@@ -3,7 +3,7 @@
  * Plugin Name: DTW doorlichting ronde 1 (mu)
  * Description: Punten uit de site-doorlichting van 30-12 (werklijst MM, ronde 1): alleen de betaallogo's die we echt aanbieden (B1), leesbaar actief tabje op productpagina's (B4), WhatsApp-knop niet over de bestelknop (B7), en bij afrekenen de teksten van Sanne (T4: blogarchief zonder "#1 tuinwinkel" en zonder tuinwinkel.nl; T7, T8, T9: bankoverschrijving, iDEAL en Bancontact in de je-vorm, "kortingscode" in plaats van "waardebon" en geen Engelse regel). Ja van Ilias 31-12 voor de testsite. Testsite: altijd aan. Productie: pas met het bestand dtw-doorlichting.flag in mu-plugins.
  * Author: Daan (web-dev-agent)
- * Version: 0.1.1
+ * Version: 0.1.2
  */
 defined('ABSPATH') || exit;
 
@@ -21,6 +21,21 @@ function dtw_dl_betaallogos($iconen) {
     return array('ideal', 'bancontact');
 }
 add_filter('theme_mod_payment_icons', 'dtw_dl_betaallogos', 99);
+/* Het blok onder "In winkelwagen" gebruikt de shortcode met een eigen lijst (attribuut icons): die ook beperken. */
+function dtw_dl_betaallogos_shortcode($uit, $tag, $attr, $m) {
+    if ($tag !== 'ux_payment_icons' || !dtw_dl_aan() || is_admin() || !empty($GLOBALS['dtw_dl_bezig'])) {
+        return $uit;
+    }
+    $attr = is_array($attr) ? $attr : array();
+    $attr['icons'] = 'ideal,bancontact';
+    $GLOBALS['dtw_dl_bezig'] = true;
+    $html = do_shortcode('[ux_payment_icons ' . implode(' ', array_map(function ($k, $v) {
+        return is_int($k) ? esc_attr($v) : $k . '="' . esc_attr($v) . '"';
+    }, array_keys($attr), $attr)) . ']');
+    $GLOBALS['dtw_dl_bezig'] = false;
+    return $html;
+}
+add_filter('pre_do_shortcode_tag', 'dtw_dl_betaallogos_shortcode', 10, 4);
 
 /* T7, T8: naam en uitleg van de betaalmethodes (teksten Sanne, BEVINDINGEN_tekst-en-feiten nr. 7 en 8). */
 function dtw_dl_betaalnaam($titel, $id = '') {
@@ -111,3 +126,15 @@ function dtw_dl_blog_h1($titel) {
     return dtw_dl_is_blogarchief() ? 'Blog' : $titel;
 }
 add_filter('get_the_archive_title', 'dtw_dl_blog_h1', 99);
+/* Flatsome zet zelf "Categorie archieven: %s" boven het archief (vertaling van 'Category Archives: %s'). */
+function dtw_dl_blog_kop($vertaling, $tekst, $domein) {
+    if ($domein === 'flatsome' && $tekst === 'Category Archives: %s' && dtw_dl_is_blogarchief()) {
+        return '%s';
+    }
+    return $vertaling;
+}
+add_filter('gettext', 'dtw_dl_blog_kop', 99, 3);
+function dtw_dl_blog_naam($naam) {
+    return dtw_dl_is_blogarchief() ? 'Blog' : $naam;
+}
+add_filter('single_cat_title', 'dtw_dl_blog_naam', 99);
