@@ -1,9 +1,9 @@
 <?php
 /**
  * Plugin Name: DTW doorlichting ronde 1 (mu)
- * Description: Punten uit de site-doorlichting van 30-12 (werklijst MM, ronde 1): alleen de betaallogo's die we echt aanbieden (B1), leesbaar actief tabje op productpagina's (B4), WhatsApp-knop niet over de bestelknop (B7), en bij afrekenen de teksten van Sanne (T4: blogarchief zonder "#1 tuinwinkel" en zonder tuinwinkel.nl; T7, T8, T9: bankoverschrijving, iDEAL en Bancontact in de je-vorm, "kortingscode" in plaats van "waardebon" en geen Engelse regel). Ja van Ilias 31-12 voor de testsite. Testsite: altijd aan. Productie: pas met het bestand dtw-doorlichting.flag in mu-plugins.
+ * Description: Punten uit de site-doorlichting van 30-12 (werklijst MM, ronde 1): alleen de betaallogo's die we echt aanbieden (B1), leesbaar actief tabje op productpagina's (B4), WhatsApp-knop niet over de bestelknop (B7), en bij afrekenen de teksten van Sanne (T4: blogarchief zonder "#1 tuinwinkel" en zonder tuinwinkel.nl; T7, T8, T9: bankoverschrijving, iDEAL en Bancontact in de je-vorm, "kortingscode" in plaats van "waardebon" en geen Engelse regel). Ronde 2 (vanaf 0.2.0): lege categorie Berging accessoires uit Google (B6). Ja van Ilias 31-12 voor de testsite. Testsite: altijd aan. Productie: pas met het bestand dtw-doorlichting.flag in mu-plugins.
  * Author: Daan (web-dev-agent)
- * Version: 0.1.5
+ * Version: 0.2.0
  */
 defined('ABSPATH') || exit;
 
@@ -181,3 +181,24 @@ function dtw_dl_blog_schema($data) {
     return $data;
 }
 add_filter('wpseo_schema_webpage', 'dtw_dl_blog_schema', 120);
+
+/* Ronde 2, B6: lege categorie Berging accessoires (0 producten, oude u-vormtekst) niet in Google en niet in de sitemap. Het menu-item is uitgezet. */
+function dtw_dl_lege_cat() {
+    return dtw_dl_aan() && !is_admin() && function_exists('is_product_category') && is_product_category('berging-accessoires');
+}
+function dtw_dl_lege_cat_robots($robots) {
+    return dtw_dl_lege_cat() ? 'noindex, follow' : $robots;
+}
+add_filter('wpseo_robots', 'dtw_dl_lege_cat_robots', 120);
+function dtw_dl_lege_cat_sitemap($ids) {
+    if (!dtw_dl_aan()) {
+        return $ids;
+    }
+    $term = get_term_by('slug', 'berging-accessoires', 'product_cat');
+    if ($term) {
+        $ids = is_array($ids) ? $ids : array();
+        $ids[] = (int) $term->term_id;
+    }
+    return $ids;
+}
+add_filter('wpseo_exclude_from_sitemap_by_term_ids', 'dtw_dl_lege_cat_sitemap', 120);
