@@ -1,16 +1,16 @@
 <?php
 /**
  * Plugin Name: DTW Kerstmelding levertijd (mu)
- * Description: Melding dat bestellingen na vrijdag 18-12 pas vanaf de tweede week van januari worden geleverd (leverancier EPH dicht met de feestdagen; opdracht MM 16-12-2026 17:10). Een balk boven de kop op elke pagina (ook op de telefoon, waar de bovenbalk van het thema verborgen is), een regel onder de levertijd op de landings en een regel op de gewone productpagina's. Gaat vanzelf uit op 11-1-2027 00:00 (Amsterdam; besluit Ilias 30-12). Tekst van Sanne (doorlichting 30-12 nr. 6). Op landings en productpagina's alleen de regel bij de levertijd, niet ook de balk (doorlichting B9: één plek). Op productie pas met het bestand dtw-kerstmelding.flag in mu-plugins.
+ * Description: Melding dat bestellingen na vrijdag 18-12 pas vanaf de tweede week van januari worden geleverd (leverancier EPH dicht met de feestdagen; opdracht MM 16-12-2026 17:10). Een balk boven de kop op elke pagina (ook op de telefoon, waar de bovenbalk van het thema verborgen is), een regel onder de levertijd op de landings en een regel op de gewone productpagina's. Gaat vanzelf uit op 5-1-2027 00:00 (Amsterdam): de levering loopt weer vanaf 5-1 (Ilias in de chat, 1-1-2027; de datum 11-1 uit de werklijst klopte niet). Tekst van Sanne (doorlichting 30-12 nr. 6). Op landings en productpagina's alleen de regel bij de levertijd, niet ook de balk (doorlichting B9: één plek). Op productie pas met het bestand dtw-kerstmelding.flag in mu-plugins.
  * Author: Daan (web-dev-agent)
- * Version: 0.2.0
+ * Version: 0.2.1
  *
  * Uitzetten: dit bestand of de flag verwijderen. Er wordt niets in de database opgeslagen.
  */
 
 defined('ABSPATH') || exit;
 
-const DTW_KM_TOT  = '2027-01-11 00:00:00';
+const DTW_KM_TOT  = '2027-01-05 00:00:00';
 const DTW_KM_TEKST = 'Bestel je nu? Dan leveren we vanaf de tweede week van januari. Onze leverancier is met de feestdagen gesloten.';
 
 function dtw_km_aan() {
