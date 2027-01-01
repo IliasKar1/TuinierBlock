@@ -1,9 +1,9 @@
 <?php
 /**
  * Plugin Name: DTW doorlichting ronde 1 (mu)
- * Description: Punten uit de site-doorlichting van 30-12 (werklijst MM, ronde 1): alleen de betaallogo's die we echt aanbieden (B1), leesbaar actief tabje op productpagina's (B4), WhatsApp-knop niet over de bestelknop (B7), en bij afrekenen de teksten van Sanne (T4: blogarchief zonder "#1 tuinwinkel" en zonder tuinwinkel.nl; T7, T8, T9: bankoverschrijving, iDEAL en Bancontact in de je-vorm, "kortingscode" in plaats van "waardebon" en geen Engelse regel). Ronde 2 (vanaf 0.2.0): lege categorie Berging accessoires uit Google (B6). Ja van Ilias 31-12 voor de testsite. Testsite: altijd aan. Productie: pas met het bestand dtw-doorlichting.flag in mu-plugins.
+ * Description: Punten uit de site-doorlichting van 30-12 (werklijst MM, ronde 1): alleen de betaallogo's die we echt aanbieden (B1), leesbaar actief tabje op productpagina's (B4), WhatsApp-knop niet over de bestelknop (B7), en bij afrekenen de teksten van Sanne (T4: blogarchief zonder "#1 tuinwinkel" en zonder tuinwinkel.nl; T7, T8, T9: bankoverschrijving, iDEAL en Bancontact in de je-vorm, "kortingscode" in plaats van "waardebon" en geen Engelse regel). Ronde 2 (vanaf 0.2.0): lege categorie Berging accessoires uit Google (B6). Ronde 3 (vanaf 0.4.0): stappen en koppen bij afrekenen (T11, B31), 404-tekst (T16), /category/blog/ naar /blogs/ (B18), /merk/vitavia/ naar /winkel/ (B17), /winkel/ alleen in de paginasitemap (B24). Ja van Ilias 31-12 voor de testsite. Testsite: altijd aan. Productie: pas met het bestand dtw-doorlichting.flag in mu-plugins.
  * Author: Daan (web-dev-agent)
- * Version: 0.3.1
+ * Version: 0.4.0
  */
 defined('ABSPATH') || exit;
 
@@ -284,3 +284,98 @@ function dtw_dl_zoek_door() {
     exit;
 }
 add_action('template_redirect', 'dtw_dl_zoek_door', 5);
+
+/* ===== Ronde 3 (0.4.0) ===== */
+
+/* T11/B31: stappen bovenaan winkelwagen en afrekenen, en de 404-tekst (T16).
+   Herkend aan de Engelse bron of de huidige Nederlandse vertaling, in elk tekstdomein. */
+function dtw_dl_r3_teksten($vertaling, $tekst, $domein) {
+    if (!dtw_dl_aan() || is_admin()) {
+        return $vertaling;
+    }
+    static $kaart = array(
+        'Checkout details'   => 'Gegevens en betalen',
+        'Afrekeningsdetails' => 'Gegevens en betalen',
+        'Order Complete'     => 'Bestelling geplaatst',
+        'Order Afgerond'     => 'Bestelling geplaatst',
+        'Oops! Die pagina kan niet worden gevonden.' => 'Deze pagina bestaat niet (meer).',
+        'Het lijkt erop dat er niets is gevonden. Probeer een van onderstaande links of de zoekbalk.' => 'Zoek hieronder verder, of bekijk alle kassen.',
+    );
+    if (isset($kaart[$vertaling])) {
+        return $kaart[$vertaling];
+    }
+    if (isset($kaart[$tekst])) {
+        return $kaart[$tekst];
+    }
+    return $vertaling;
+}
+add_filter('gettext', 'dtw_dl_r3_teksten', 98, 3);
+
+/* B31: een eigen (onzichtbare) hoofdkop op winkelwagen en afrekenen; de voorwaardentekst die bij afrekenen
+   wordt ingevoegd, krijgt daar een h2 in plaats van een h1. */
+function dtw_dl_r3_kop_tekst($tekst) {
+    echo '<h1 class="screen-reader-text">' . esc_html($tekst) . '</h1>';
+}
+function dtw_dl_r3_kop_wagen() {
+    if (dtw_dl_aan()) { dtw_dl_r3_kop_tekst('Winkelwagen'); }
+}
+function dtw_dl_r3_kop_afrekenen() {
+    if (dtw_dl_aan()) { dtw_dl_r3_kop_tekst('Afrekenen'); }
+}
+add_action('woocommerce_before_cart', 'dtw_dl_r3_kop_wagen', 1);
+add_action('woocommerce_cart_is_empty', 'dtw_dl_r3_kop_wagen', 1);
+add_action('woocommerce_before_checkout_form', 'dtw_dl_r3_kop_afrekenen', 1);
+function dtw_dl_r3_voorwaarden_h2($html) {
+    if (!dtw_dl_aan() || !function_exists('is_checkout') || !is_checkout()) {
+        return $html;
+    }
+    return str_replace(array('<h1', '</h1>'), array('<h2', '</h2>'), $html);
+}
+add_filter('woocommerce_format_content', 'dtw_dl_r3_voorwaarden_h2', 99);
+
+/* B18: /category/blog/ is dubbel met /blogs/: doorsturen en uit de sitemap.
+   B17: /merk/vitavia/ toont het oude winkelsjabloon: doorsturen naar /winkel/ (het hele aanbod is Vitavia). */
+function dtw_dl_r3_door() {
+    if (!dtw_dl_aan() || is_admin()) {
+        return;
+    }
+    if (is_category('blog')) {
+        $blogs = (int) get_option('page_for_posts');
+        $doel  = $blogs ? get_permalink($blogs) : home_url('/blogs/');
+        $pagina = (int) get_query_var('paged');
+        if ($pagina > 1) {
+            $doel = trailingslashit($doel) . 'page/' . $pagina . '/';
+        }
+        wp_safe_redirect($doel, 301);
+        exit;
+    }
+    if (is_tax('product_brand', 'vitavia')) {
+        wp_safe_redirect(home_url('/winkel/'), 301);
+        exit;
+    }
+}
+add_action('template_redirect', 'dtw_dl_r3_door', 4);
+function dtw_dl_r3_sitemap_termen($ids) {
+    if (!dtw_dl_aan()) {
+        return $ids;
+    }
+    $ids = is_array($ids) ? $ids : array();
+    foreach (array(array('blog', 'category'), array('vitavia', 'product_brand')) as $t) {
+        $term = get_term_by('slug', $t[0], $t[1]);
+        if ($term && !is_wp_error($term)) {
+            $ids[] = (int) $term->term_id;
+        }
+    }
+    return $ids;
+}
+add_filter('wpseo_exclude_from_sitemap_by_term_ids', 'dtw_dl_r3_sitemap_termen', 121);
+
+/* B24: /winkel/ staat in de paginasitemap; niet nog eens als archief in de productsitemap. */
+function dtw_dl_r3_geen_archief($link, $post_type) {
+    if (dtw_dl_aan() && $post_type === 'product') {
+        return false;
+    }
+    return $link;
+}
+add_filter('wpseo_sitemap_post_type_archive_link', 'dtw_dl_r3_geen_archief', 20, 2);
+
