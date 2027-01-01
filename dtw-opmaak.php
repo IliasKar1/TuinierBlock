@@ -8,7 +8,7 @@
  *   L25 gidskaarten 3 + 2; B21 tekstlinks in de huisstijl; B28 label "Aanbieding!" binnen de foto; B32 zoekicoon in de mobiele kop.
  * Testsite: altijd aan. Productie: pas met het bestand dtw-opmaak.flag in mu-plugins.
  * Author: Daan (web-dev-agent)
- * Version: 0.1.0
+ * Version: 0.1.1
  */
 defined('ABSPATH') || exit;
 
@@ -24,18 +24,18 @@ function dtw_op_stijl() {
     ?>
 <style id="dtw-opmaak">
 /* L20: kickers en het label "Voordeligste" donkerder oranje (contrast ca. 5:1) */
-.twh .chapter, .twb-landing .chapter { color:#A24F2E !important; }
-.twb-tint-badge { background:#A24F2E !important; }
+html body .twh .chapter, html body .twb-landing .chapter { color:#A24F2E !important; }
+html body .twb-tint-badge { background:#A24F2E !important; }
 
 /* B21: links in lopende tekst in de huisstijl in plaats van felgroen */
-.twh-seo a, .twc-intro-lang a, .twb-landing p a:not(.twb-btn):not([class*="button"]), .twb-landing li a, .entry-content > p a, .entry-content > ul a, .faq-antwoord a {
+html body .twh-seo a, html body .twc-intro-lang a, html body .twb-landing p a:not(.twb-btn):not([class*="button"]), html body .twb-landing li a, .entry-content > p a, .entry-content > ul a, .faq-antwoord a {
   color:#1F3D2B !important; text-decoration:underline; text-underline-offset:2px; text-decoration-thickness:1px;
 }
-.twh-seo a:hover, .twc-intro-lang a:hover, .twb-landing p a:hover, .twb-landing li a:hover, .entry-content > p a:hover { color:#A24F2E !important; }
+html body .twh-seo a:hover, html body .twc-intro-lang a:hover, html body .twb-landing p a:hover, html body .twb-landing li a:hover, .entry-content > p a:hover { color:#A24F2E !important; }
 
 /* L8: accessoirestap zonder pijlen en hint als alle kaarten passen (klasse via script hieronder) */
-.twb-carousel-wrap.dtw-past .twb-carousel-arrow { display:none !important; }
-.twb-carousel-wrap.dtw-past .twb-bundle-carousel { justify-content:center; }
+html body .twb-carousel-wrap.dtw-past .twb-carousel-arrow { display:none !important; }
+html body .twb-carousel-wrap.dtw-past .twb-bundle-carousel { justify-content:center; }
 .dtw-past-hint { display:none !important; }
 
 /* L9: betaalrondjes: leeg = niet gekozen, gevuld = gekozen */
@@ -62,8 +62,8 @@ body:has(.sticky-add-to-cart--active) .back-to-top { display:none !important; }
 
 /* L25: gidskaarten op Hulp bij kiezen als 3 + 2, gecentreerd */
 @media (min-width:850px) {
-  .entry-content div[style*="minmax(260px,1fr)"] { display:flex !important; flex-wrap:wrap; justify-content:center; }
-  .entry-content div[style*="minmax(260px,1fr)"] > div { flex:0 1 calc(33.333% - 16px); }
+  .entry-content div[style*="minmax(260px, 1fr)"] { display:flex !important; flex-wrap:wrap; justify-content:center; }
+  .entry-content div[style*="minmax(260px, 1fr)"] > div { flex:0 1 calc(33.333% - 16px); }
 }
 
 @media (max-width:849px) {
@@ -72,16 +72,16 @@ body:has(.sticky-add-to-cart--active) .back-to-top { display:none !important; }
   /* L7: lopende informatie minstens 14 px; labels in hoofdletters minstens 12 px */
   .twb-hero-info p[style*="font-size:12px"], .twb-landing table td, .twb-landing table th, .twb-fund-price, .twb-carousel-hint, .dtw-kerst-lever,
   .product-main .yith-wcwl-add-to-wishlist a, .product-main .price-wrapper .price { font-size:14px !important; }
-  .twb-swatch-label, .twb-glas-sub { font-size:13px !important; }
-  .twb-bundle-total-l, .twb-tint-badge, .twb-landing .l, .twb-thumb-count, .twb-kalender-indicator, .product-main .product-cat, .box-text .category { font-size:12px !important; }
+  html body .twb-swatch-label, html body .twb-glas-sub { font-size:13px !important; }
+  html body .twb-bundle-total-l, html body .twb-tint-badge, html body .twb-landing .l, html body .twb-thumb-count, html body .twb-kalender-indicator, .product-main .product-cat, .box-text .category { font-size:12px !important; }
   /* L19: WhatsApp-knop kleiner en pas na wat scrollen */
   .ht-ctc.ht-ctc-chat { transform:scale(0.8); transform-origin:bottom right; transition:opacity .25s; }
   body:not(.dtw-gescrold) .ht-ctc.ht-ctc-chat { opacity:0; pointer-events:none; }
 }
 @media (max-width:768px) {
   /* L2: hoofdfoto van de landings vult het kader (4:3 in plaats van een laag kader met beige banden) */
-  .twb-landing .twb-gallery-main { height:auto !important; max-height:none !important; aspect-ratio:4/3 !important; }
-  .twb-landing .twb-gallery-main img { object-fit:cover !important; }
+  html body .twb-landing .twb-gallery-main { height:auto !important; max-height:none !important; aspect-ratio:4/3 !important; }
+  html body .twb-landing .twb-gallery-main img { object-fit:cover !important; }
 }
 </style>
     <?php
