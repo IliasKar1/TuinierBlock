@@ -8,7 +8,7 @@
  *   L25 gidskaarten 3 + 2; B21 tekstlinks in de huisstijl; B28 label "Aanbieding!" binnen de foto; B32 zoekicoon in de mobiele kop.
  * Testsite: altijd aan. Productie: pas met het bestand dtw-opmaak.flag in mu-plugins.
  * Author: Daan (web-dev-agent)
- * Version: 0.1.3
+ * Version: 0.1.4
  */
 defined('ABSPATH') || exit;
 
@@ -48,7 +48,7 @@ html body .twb-landing .twb-carousel-wrap.dtw-past .twb-bundle-carousel { justif
 #payment .wc_payment_method > input[type="radio"]::before, #payment .wc_payment_method > input[type="radio"]::after { display:none !important; }
 
 /* L10: vaste koopbalk op productpagina's zoals op de landings */
-.sticky-add-to-cart--active { background:#1F3D2B !important; color:#F4EFE2 !important; box-shadow:0 -4px 18px rgba(31,61,43,0.18) !important; }
+.sticky-add-to-cart--active { z-index:60 !important; background:#1F3D2B !important; color:#F4EFE2 !important; box-shadow:0 -4px 18px rgba(31,61,43,0.18) !important; }
 .sticky-add-to-cart--active .product-title-small, .sticky-add-to-cart--active .price, .sticky-add-to-cart--active .amount, .sticky-add-to-cart--active strong, .sticky-add-to-cart--active .stock { color:#F4EFE2 !important; }
 html body .sticky-add-to-cart .single_add_to_cart_button.button { background:#C0633D !important; border-color:#C0633D !important; color:#fff !important; text-transform:none !important; letter-spacing:0 !important; border-radius:999px !important; font-weight:600; }
 html body .sticky-add-to-cart .single_add_to_cart_button.button:hover { background:#A24F2E !important; }
@@ -75,6 +75,11 @@ body:has(.sticky-add-to-cart--active) .back-to-top { display:none !important; }
   html body .twb-landing .twb-swatch-label, html body .twb-landing .twb-glas-sub { font-size:13px !important; }
   html body .twb-landing .twb-bundle-total-l, html body .twb-landing .twb-tint-badge, html body .twb-landing .l, html body .twb-landing .twb-thumb-count, html body .twb-landing .twb-kalender-indicator, .product-main .product-cat, .box-text .category { font-size:12px !important; }
   /* L19: WhatsApp-knop kleiner en pas na wat scrollen */
+  /* L6 aanvulling: de ronde iconen (menu, zoeken, verlanglijst) krijgen een onzichtbare rand van 6 px: tikvlak 44 px, icoon blijft 32 px */
+  .header-main .header-button > a.icon { position:relative; }
+  .header-main .header-button > a.icon::after { content:''; position:absolute; inset:-6px; border-radius:50%; }
+  /* WhatsApp-knop boven de koopbalk als die in beeld is */
+  body:has(.sticky-add-to-cart--active) .ht-ctc.ht-ctc-chat { bottom:96px !important; }
   .ht-ctc.ht-ctc-chat { transform:scale(0.8); transform-origin:bottom right; transition:opacity .25s; }
   body:not(.dtw-gescrold) .ht-ctc.ht-ctc-chat { opacity:0; pointer-events:none; }
 }
