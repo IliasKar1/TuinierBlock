@@ -8,7 +8,7 @@
  *   L25 gidskaarten 3 + 2; B21 tekstlinks in de huisstijl; B28 label "Aanbieding!" binnen de foto; B32 zoekicoon in de mobiele kop.
  * Testsite: altijd aan. Productie: pas met het bestand dtw-opmaak.flag in mu-plugins.
  * Author: Daan (web-dev-agent)
- * Version: 0.1.2
+ * Version: 0.1.3
  */
 defined('ABSPATH') || exit;
 
@@ -49,9 +49,9 @@ html body .twb-landing .twb-carousel-wrap.dtw-past .twb-bundle-carousel { justif
 
 /* L10: vaste koopbalk op productpagina's zoals op de landings */
 .sticky-add-to-cart--active { background:#1F3D2B !important; color:#F4EFE2 !important; box-shadow:0 -4px 18px rgba(31,61,43,0.18) !important; }
-.sticky-add-to-cart--active .product-title-small, .sticky-add-to-cart--active .price, .sticky-add-to-cart--active .amount, .sticky-add-to-cart--active strong { color:#F4EFE2 !important; }
-.sticky-add-to-cart .single_add_to_cart_button { background:#C0633D !important; border-color:#C0633D !important; color:#fff !important; text-transform:none !important; letter-spacing:0 !important; border-radius:999px !important; font-weight:600; }
-.sticky-add-to-cart .single_add_to_cart_button:hover { background:#A24F2E !important; }
+.sticky-add-to-cart--active .product-title-small, .sticky-add-to-cart--active .price, .sticky-add-to-cart--active .amount, .sticky-add-to-cart--active strong, .sticky-add-to-cart--active .stock { color:#F4EFE2 !important; }
+html body .sticky-add-to-cart .single_add_to_cart_button.button { background:#C0633D !important; border-color:#C0633D !important; color:#fff !important; text-transform:none !important; letter-spacing:0 !important; border-radius:999px !important; font-weight:600; }
+html body .sticky-add-to-cart .single_add_to_cart_button.button:hover { background:#A24F2E !important; }
 body:has(.sticky-add-to-cart--active) .back-to-top { display:none !important; }
 
 /* B28: label "Aanbieding!" binnen het fotokader */
