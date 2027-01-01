@@ -3,7 +3,7 @@
  * Plugin Name: DTW doorlichting ronde 1 (mu)
  * Description: Punten uit de site-doorlichting van 30-12 (werklijst MM, ronde 1): alleen de betaallogo's die we echt aanbieden (B1), leesbaar actief tabje op productpagina's (B4), WhatsApp-knop niet over de bestelknop (B7), en bij afrekenen de teksten van Sanne (T4: blogarchief zonder "#1 tuinwinkel" en zonder tuinwinkel.nl; T7, T8, T9: bankoverschrijving, iDEAL en Bancontact in de je-vorm, "kortingscode" in plaats van "waardebon" en geen Engelse regel). Ronde 2 (vanaf 0.2.0): lege categorie Berging accessoires uit Google (B6). Ja van Ilias 31-12 voor de testsite. Testsite: altijd aan. Productie: pas met het bestand dtw-doorlichting.flag in mu-plugins.
  * Author: Daan (web-dev-agent)
- * Version: 0.3.0
+ * Version: 0.3.1
  */
 defined('ABSPATH') || exit;
 
@@ -221,9 +221,6 @@ function dtw_dl_zoek_producten($query) {
     if (!dtw_dl_aan() || !dtw_dl_is_zoeken($query) || (string) $query->get('s') === '') {
         return;
     }
-    if (!wp_doing_ajax() && !$query->get('post_type')) {
-        $query->set('post_type', 'product');
-    }
     $query->set('dtw_alleen_titel', 1);
 }
 add_action('pre_get_posts', 'dtw_dl_zoek_producten', 5);
@@ -277,3 +274,13 @@ function dtw_dl_aantal_enkel($vertaling, $tekst, $domein) {
     return $vertaling;
 }
 add_filter('gettext', 'dtw_dl_aantal_enkel', 20, 3);
+
+/* B13: zoeken zonder producttype (/?s=ida) gaf het berichtensjabloon zonder resultaten. Doorsturen naar het productzoeken. */
+function dtw_dl_zoek_door() {
+    if (!dtw_dl_aan() || is_admin() || !is_search() || isset($_GET['post_type']) || (string) get_query_var('s') === '') {
+        return;
+    }
+    wp_safe_redirect(add_query_arg(array('s' => rawurlencode((string) get_query_var('s')), 'post_type' => 'product'), home_url('/')), 302);
+    exit;
+}
+add_action('template_redirect', 'dtw_dl_zoek_door', 5);
