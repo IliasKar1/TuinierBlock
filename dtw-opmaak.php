@@ -8,7 +8,7 @@
  *   L25 gidskaarten 3 + 2; B21 tekstlinks in de huisstijl; B28 label "Aanbieding!" binnen de foto; B32 zoekicoon in de mobiele kop.
  * Testsite: altijd aan. Productie: pas met het bestand dtw-opmaak.flag in mu-plugins.
  * Author: Daan (web-dev-agent)
- * Version: 0.1.4
+ * Version: 0.1.5
  */
 defined('ABSPATH') || exit;
 
@@ -62,8 +62,8 @@ body:has(.sticky-add-to-cart--active) .back-to-top { display:none !important; }
 
 /* L25: gidskaarten op Hulp bij kiezen als 3 + 2, gecentreerd */
 @media (min-width:850px) {
-  .entry-content div[style*="minmax(260px, 1fr)"] { display:flex !important; flex-wrap:wrap; justify-content:center; }
-  .entry-content div[style*="minmax(260px, 1fr)"] > div { flex:0 1 calc(33.333% - 16px); }
+  div[style*="minmax(260px,1fr)"], div[style*="minmax(260px, 1fr)"] { display:flex !important; flex-wrap:wrap; justify-content:center; }
+  div[style*="minmax(260px,1fr)"] > *, div[style*="minmax(260px, 1fr)"] > * { flex:0 1 calc(33.333% - 16px); }
 }
 
 @media (max-width:849px) {
