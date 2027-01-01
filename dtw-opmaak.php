@@ -8,7 +8,7 @@
  *   L25 gidskaarten 3 + 2; B21 tekstlinks in de huisstijl; B28 label "Aanbieding!" binnen de foto; B32 zoekicoon in de mobiele kop.
  * Testsite: altijd aan. Productie: pas met het bestand dtw-opmaak.flag in mu-plugins.
  * Author: Daan (web-dev-agent)
- * Version: 0.1.1
+ * Version: 0.1.2
  */
 defined('ABSPATH') || exit;
 
@@ -25,7 +25,7 @@ function dtw_op_stijl() {
 <style id="dtw-opmaak">
 /* L20: kickers en het label "Voordeligste" donkerder oranje (contrast ca. 5:1) */
 html body .twh .chapter, html body .twb-landing .chapter { color:#A24F2E !important; }
-html body .twb-tint-badge { background:#A24F2E !important; }
+html body .twb-landing .twb-tint-badge { background:#A24F2E !important; }
 
 /* B21: links in lopende tekst in de huisstijl in plaats van felgroen */
 html body .twh-seo a, html body .twc-intro-lang a, html body .twb-landing p a:not(.twb-btn):not([class*="button"]), html body .twb-landing li a, .entry-content > p a, .entry-content > ul a, .faq-antwoord a {
@@ -34,8 +34,8 @@ html body .twh-seo a, html body .twc-intro-lang a, html body .twb-landing p a:no
 html body .twh-seo a:hover, html body .twc-intro-lang a:hover, html body .twb-landing p a:hover, html body .twb-landing li a:hover, .entry-content > p a:hover { color:#A24F2E !important; }
 
 /* L8: accessoirestap zonder pijlen en hint als alle kaarten passen (klasse via script hieronder) */
-html body .twb-carousel-wrap.dtw-past .twb-carousel-arrow { display:none !important; }
-html body .twb-carousel-wrap.dtw-past .twb-bundle-carousel { justify-content:center; }
+html body .twb-landing .twb-carousel-wrap.dtw-past .twb-carousel-arrow { display:none !important; }
+html body .twb-landing .twb-carousel-wrap.dtw-past .twb-bundle-carousel { justify-content:center; }
 .dtw-past-hint { display:none !important; }
 
 /* L9: betaalrondjes: leeg = niet gekozen, gevuld = gekozen */
@@ -72,8 +72,8 @@ body:has(.sticky-add-to-cart--active) .back-to-top { display:none !important; }
   /* L7: lopende informatie minstens 14 px; labels in hoofdletters minstens 12 px */
   .twb-hero-info p[style*="font-size:12px"], .twb-landing table td, .twb-landing table th, .twb-fund-price, .twb-carousel-hint, .dtw-kerst-lever,
   .product-main .yith-wcwl-add-to-wishlist a, .product-main .price-wrapper .price { font-size:14px !important; }
-  html body .twb-swatch-label, html body .twb-glas-sub { font-size:13px !important; }
-  html body .twb-bundle-total-l, html body .twb-tint-badge, html body .twb-landing .l, html body .twb-thumb-count, html body .twb-kalender-indicator, .product-main .product-cat, .box-text .category { font-size:12px !important; }
+  html body .twb-landing .twb-swatch-label, html body .twb-landing .twb-glas-sub { font-size:13px !important; }
+  html body .twb-landing .twb-bundle-total-l, html body .twb-landing .twb-tint-badge, html body .twb-landing .l, html body .twb-landing .twb-thumb-count, html body .twb-landing .twb-kalender-indicator, .product-main .product-cat, .box-text .category { font-size:12px !important; }
   /* L19: WhatsApp-knop kleiner en pas na wat scrollen */
   .ht-ctc.ht-ctc-chat { transform:scale(0.8); transform-origin:bottom right; transition:opacity .25s; }
   body:not(.dtw-gescrold) .ht-ctc.ht-ctc-chat { opacity:0; pointer-events:none; }
