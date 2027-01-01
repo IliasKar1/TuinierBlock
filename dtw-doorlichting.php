@@ -3,7 +3,7 @@
  * Plugin Name: DTW doorlichting ronde 1 (mu)
  * Description: Punten uit de site-doorlichting van 30-12 (werklijst MM, ronde 1): alleen de betaallogo's die we echt aanbieden (B1), leesbaar actief tabje op productpagina's (B4), WhatsApp-knop niet over de bestelknop (B7), en bij afrekenen de teksten van Sanne (T4: blogarchief zonder "#1 tuinwinkel" en zonder tuinwinkel.nl; T7, T8, T9: bankoverschrijving, iDEAL en Bancontact in de je-vorm, "kortingscode" in plaats van "waardebon" en geen Engelse regel). Ronde 2 (vanaf 0.2.0): lege categorie Berging accessoires uit Google (B6). Ja van Ilias 31-12 voor de testsite. Testsite: altijd aan. Productie: pas met het bestand dtw-doorlichting.flag in mu-plugins.
  * Author: Daan (web-dev-agent)
- * Version: 0.2.0
+ * Version: 0.3.0
  */
 defined('ABSPATH') || exit;
 
@@ -202,3 +202,78 @@ function dtw_dl_lege_cat_sitemap($ids) {
     return $ids;
 }
 add_filter('wpseo_exclude_from_sitemap_by_term_ids', 'dtw_dl_lege_cat_sitemap', 120);
+
+/* Ronde 2, B10/B13: zoeken.
+ * - Zoeken zonder producttype (/?s=ida gaf een lege pagina) zoekt voortaan in de producten.
+ * - Bij producten alleen op de naam zoeken ("fundering" gaf bijna alle kassen, omdat het woord in hun tekst staat).
+ * - Een kas met een eigen landing linkt in de zoekresultaten direct naar die landing, niet naar het oude /product/-adres dat doorverwijst.
+ * - Tekst van het aantal: "13 resultaten" in plaats van "Alle 13 resultaten wordt getoond". */
+function dtw_dl_is_zoeken($query = null) {
+    if (wp_doing_ajax()) {
+        return isset($_REQUEST['action']) && $_REQUEST['action'] === 'flatsome_ajax_search_products';
+    }
+    if (is_admin() || (defined('REST_REQUEST') && REST_REQUEST)) {
+        return false;
+    }
+    return $query ? ($query->is_main_query() && $query->is_search()) : is_search();
+}
+function dtw_dl_zoek_producten($query) {
+    if (!dtw_dl_aan() || !dtw_dl_is_zoeken($query) || (string) $query->get('s') === '') {
+        return;
+    }
+    if (!wp_doing_ajax() && !$query->get('post_type')) {
+        $query->set('post_type', 'product');
+    }
+    $query->set('dtw_alleen_titel', 1);
+}
+add_action('pre_get_posts', 'dtw_dl_zoek_producten', 5);
+function dtw_dl_zoek_titel($search, $query) {
+    if (!dtw_dl_aan() || !$query->get('dtw_alleen_titel') || $search === '') {
+        return $search;
+    }
+    global $wpdb;
+    $woorden = preg_split('/\s+/', trim((string) $query->get('s')));
+    $delen = array();
+    foreach ($woorden as $w) {
+        if ($w !== '') {
+            $delen[] = $wpdb->prepare("{$wpdb->posts}.post_title LIKE %s", '%' . $wpdb->esc_like($w) . '%');
+        }
+    }
+    return $delen ? ' AND (' . implode(' AND ', $delen) . ') ' : $search;
+}
+add_filter('posts_search', 'dtw_dl_zoek_titel', 50, 2);
+function dtw_dl_zoek_link($url, $post) {
+    if (!dtw_dl_aan() || !function_exists('dtw_lr_alle') || !function_exists('dtw_lr_is_staging') || !dtw_lr_is_staging() || !dtw_dl_is_zoeken()) {
+        return $url;
+    }
+    $map = dtw_lr_alle();
+    $id = is_object($post) ? (int) $post->ID : (int) $post;
+    if (isset($map[$id])) {
+        $page = get_page_by_path($map[$id]);
+        if ($page && $page->post_status === 'publish') {
+            return get_permalink($page);
+        }
+    }
+    return $url;
+}
+add_filter('post_type_link', 'dtw_dl_zoek_link', 50, 2);
+function dtw_dl_aantal($vertaling, $enkel, $meer, $n, $domein) {
+    if ($domein !== 'woocommerce' || !dtw_dl_aan()) {
+        return $vertaling;
+    }
+    if ($enkel === 'Showing all %d result') {
+        return $n == 1 ? '%d resultaat' : '%d resultaten';
+    }
+    if ($enkel === 'Showing %1$d&ndash;%2$d of %3$d result') {
+        return $n == 1 ? '%1$d&ndash;%2$d van %3$d resultaat' : '%1$d&ndash;%2$d van %3$d resultaten';
+    }
+    return $vertaling;
+}
+add_filter('ngettext', 'dtw_dl_aantal', 20, 5);
+function dtw_dl_aantal_enkel($vertaling, $tekst, $domein) {
+    if ($domein === 'woocommerce' && $tekst === 'Showing the single result' && dtw_dl_aan()) {
+        return '1 resultaat';
+    }
+    return $vertaling;
+}
+add_filter('gettext', 'dtw_dl_aantal_enkel', 20, 3);
